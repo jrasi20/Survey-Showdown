@@ -1,11 +1,11 @@
 // Christmas Bible Survey Showdown: TV / HOST SCREEN
 // The TV is a 1600x900 broadcast stage scaled to fit. Phones join by QR:
 // players get team buzzers, the host gets a private answer remote.
-import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, SKETCH_WORDS, shuffle } from "./data.js";
-import { audio } from "./audio.js";
-import { startSnow, confetti, confettiRain, countUp } from "./fx.js";
-import { Room, joinUrl } from "./net.js";
-import { matchAnswer } from "./match.js";
+import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, EMOJI_PUZZLES, shuffle } from "./data.js?v=13";
+import { audio } from "./audio.js?v=13";
+import { startSnow, confetti, confettiRain, countUp } from "./fx.js?v=13";
+import { Room, joinUrl } from "./net.js?v=13";
+import { matchAnswer, answerScore, coverage } from "./match.js?v=13";
 
 /* ================= state ================= */
 const store = {
@@ -51,6 +51,7 @@ const I = {
   key: '<svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="4.2"/><path class="ln" d="M12 12h9M18 12v3.5M15.5 12v2.5"/></svg>',
   crown: '<svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path class="ln" d="M6 6l12 12M18 6L6 18"/></svg>',
+  smile: '<svg viewBox="0 0 24 24"><circle class="ln" cx="12" cy="12" r="9.5"/><circle cx="8.7" cy="9.6" r="1.5"/><circle cx="15.3" cy="9.6" r="1.5"/><path class="ln" d="M7.6 14.2a5 5 0 0 0 8.8 0"/></svg>',
   music: '<svg viewBox="0 0 24 24"><path d="M9 17.5V6l11-2v11.5"/><circle cx="6.5" cy="17.5" r="2.8"/><circle cx="17.5" cy="15.5" r="2.8"/></svg>',
   mic: '<svg viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path class="ln" d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg>'
 };
@@ -60,8 +61,9 @@ const icon = (n, c = "") => `<i class="ico ${c}">${I[n]}</i>`;
 const screens = {};
 let screen = null, freshScene = false;
 function go(name, arg, { push = true } = {}) {
-  stopClock();
-  if (screen === "carol" && name !== "carol") C?.clip?.stop();
+  resetClock();
+  if (screen === "carol" && name !== "carol") { C?.clip?.stop(); clearInterval(C?._tick); }
+  if (screen === "emoji" && name !== "emoji") clearInterval(E?._iv);
   freshScene = true;
   screen = name;
   document.body.dataset.screen = name;
@@ -180,6 +182,10 @@ function setTimer(secs, onEnd, force = false) {
   }, 1000);
 }
 function stopClock() { clearInterval(clock); clock = null; T.on = false; audio.clock(false); }
+/* blank clock: every new screen / question starts here, so an old number never lingers */
+function resetClock() { stopClock(); Object.assign(T, { left: 0, max: 0, onEnd: null }); patchTimer(); }
+/* show a countdown that something else drives (carol clip, emoji clues) */
+function showClock(left, max) { Object.assign(T, { left: Math.max(0, left), max }); patchTimer(); }
 const timerHTML = () => {
   if (!T.max) return "";
   const k = Math.max(0, T.left / T.max);
@@ -209,17 +215,10 @@ const remoteOn = () => !!room?.hostRemote;
 
 function onPhone(m, pid) {
   if (m.t === "hello") { syncPhones(); if (m.role === "host") { audio.play("star"); if (screen !== "lobby") render(); } return; }
-  if (screen === "sketch" && K) {
+  if (screen === "emoji" && E) {
     const me = roster.find(p => p.pid === pid);
-    if (pid === K.drawerPid) {
-      if (m.t === "draw") return sketchStroke(m);
-      if (m.t === "undo") return sketchUndo();
-      if (m.t === "clear") return sketchClear();
-      if (m.t === "sketchGo") return sketchStart();
-      if (m.t === "sketchSkip") return sketchSkip();
-    }
-    if (m.t === "answer" && me && pid !== K.drawerPid && ((K.stage === "draw" && me.team === K.team) || (K.stage === "steal" && me.team === 1 - K.team)))
-      return sketchGuess(String(m.text || "").slice(0, 40), me, (m.alts || []).slice(0, 4).map(String));
+    if (m.t === "buzz" && me && me.team !== null) return emojiBuzz(me.team, pid);
+    if (m.t === "answer" && me && E.stage === "answer" && E.buzz === me.team && (!E.buzzPid || E.buzzPid === pid)) return emojiGuess(String(m.text || "").slice(0, 60), (m.alts || []).slice(0, 4).map(String));
   }
   if (screen === "carol" && C) {
     const me = roster.find(p => p.pid === pid);
@@ -295,7 +294,7 @@ screens.home = {
           <button class="mini-btn" data-act="lobby" data-v="fast">${icon("bolt")}<b>Fast Money</b></button>
           <button class="mini-btn" data-act="lobby" data-v="arcade">${icon("book")}<b>Bible Challenge</b></button>
           <button class="mini-btn" data-act="lobby" data-v="carol">${icon("music")}<b>Name That Carol</b></button>
-          <button class="mini-btn" data-act="lobby" data-v="sketch">${icon("edit")}<b>Christmas Sketch</b></button>
+          <button class="mini-btn" data-act="lobby" data-v="emoji">${icon("smile")}<b>Emoji Pictionary</b></button>
           <button class="mini-btn" data-act="how">${icon("info")}<b>How to Play</b></button>
         </div>
       </div>
@@ -346,7 +345,7 @@ screens.lobby = {
     const ready = linkStatus === "ready" && room?.code;
     const url = ready ? joinUrl(room.code) : "";
     const hostUrl = ready ? joinUrl(room.code, room.key) : "";
-    const title = { survey: "Survey Showdown", fast: "Fast Money", arcade: "Bible Challenge", carol: "Name That Carol", sketch: "Christmas Sketch" }[nextGame];
+    const title = { survey: "Survey Showdown", fast: "Fast Money", arcade: "Bible Challenge", carol: "Name That Carol", emoji: "Emoji Pictionary" }[nextGame];
     stage.innerHTML = `
     <div class="scene lobby">
       ${rays()}
@@ -386,7 +385,7 @@ actions.startGame = () => {
   S.teams.forEach((t, i) => { t.name = (t.name || "").trim() || (i ? "Nazareth" : "Bethlehem"); }); save();
   if (nextGame === "fast") return startFast();
   if (nextGame === "carol") return startCarol();
-  if (nextGame === "sketch") return startSketch();
+  if (nextGame === "emoji") return startEmoji();
   if (nextGame === "arcade") return startArcade();
   startSurvey();
 };
@@ -490,7 +489,7 @@ function act(a, v) {
   if (screen === "fast" && F) { if (a === "listen") return listenTV(); return fastAct(a, v); }
   if (screen === "arcade" && A) return arcadeAct(a, v);
   if (screen === "carol" && C) return carolAct(a, v);
-  if (screen === "sketch" && K) return sketchAct(a, v);
+  if (screen === "emoji" && E) return emojiAct(a, v);
   if (screen === "results") { if (a === "again") return actions.again(); if (a === "fastFromResults") return actions.fastFromResults(); if (a === "menu") return go("home"); }
 }
 actions.act = (v) => { const [a, val] = v.split(":"); act(a, val); };
@@ -627,11 +626,11 @@ function tvSubmit(v, alts = []) {
   if (screen === "survey" && G) { const a = answerer(); submitAnswer(v, a?.pid ? roster.find(p => p.pid === a.pid) : null, alts); }
   else if (screen === "fast" && F) fmSubmit(v, null, alts);
   else if (screen === "carol" && C) carolGuess(v, alts);
-  else if (screen === "sketch" && K) sketchGuess(v, null, alts);
+  else if (screen === "emoji" && E) emojiGuess(v, alts);
 }
 function listenTV() {
   if (!SR) { card(`<div class="banner-card"><b>Voice answers</b><small>Use Chrome, Edge or Safari to answer by voice. Typing works everywhere!</small></div>`, "banner", 2600); return; }
-  const ok = (screen === "survey" && G && LIVE.includes(G.stage)) || (screen === "fast" && F && fmLive()) || (screen === "carol" && C?.stage === "answer") || (screen === "sketch" && ["draw", "steal"].includes(K?.stage));
+  const ok = (screen === "survey" && G && LIVE.includes(G.stage)) || (screen === "fast" && F && fmLive()) || (screen === "carol" && C?.stage === "answer") || (screen === "emoji" && E?.stage === "answer");
   if (!ok) return;
   if (listening) { try { recog?.stop(); } catch {} return; }
   recog = new SR(); recog.lang = "en-US"; recog.interimResults = true; recog.maxAlternatives = 3;
@@ -920,6 +919,7 @@ function fmControls() {
   const ph = F.phase;
   if (ph === "intro") return [{ a: "fmStart", v: 0, label: `Start ${fmPlayer(0)}: 20 seconds`, kind: "gold", main: true }];
   if (fmLive()) return [{ a: "fmPass", label: "Pass (come back later)", kind: "ghost" }];
+  if (ph === "rev2" && F.wrapping) return [];                       // moving on by itself
   if (ph === "rev1" || ph === "rev2") {
     const p = ph === "rev1" ? 0 : 1, out = [];
     // host remote only: a separate, clearly-labelled step (it opens a panel on the host's phone)
@@ -991,6 +991,8 @@ function fastAct(a, v) {
       }
       // crossed 200? celebrate right now, don't make them wait
       if (!F.won && fmTotal() >= 200) { F.won = true; audio.play("cheer", { vol: 0.6 }); strobe("party", 1800); setTimeout(() => { if (screen === "fast") fmFinish(); }, 1800); }
+      // last answer of the team's turn and no 200: wrap up and move on by itself
+      else if (p === 1 && F.shown[1] === 5 && !F.won) fmWrapUp(ix === 0 ? 2000 : 3400);
     }, 180);
     });
     return;
@@ -1027,6 +1029,20 @@ function fastAct(a, v) {
     setTimeout(() => turnVoice(F.team), 900);
   }
 }
+/* the team's ten answers are out and they missed 200: "Well tried…", then team 2 (or the final result) */
+function fmWrapUp(delay) {
+  const f = F; f.wrapping = true; render();
+  setTimeout(() => {
+    if (F !== f || screen !== "fast") return;
+    const total = fmTotal(), close = total >= 150;
+    const vo = close ? "vo-well-tried" : total < 90 ? "vo-better-luck" : null;
+    const said = vo && audio.voice(vo);
+    audio.play(close ? "ooh" : "nope", { vol: 0.6 });
+    card(`<div class="banner-card ${close ? "hot" : ""}"><small>${esc(tName(f.team))} finished with</small><b>${total} points${close ? " · so close!" : ""}</b><small>${f.prev ? "Let's see who wins…" : `${esc(tName(1 - f.team))}, you're up next!`}</small></div>`, "banner", 3000);
+    const wait = Math.max(3300, said ? audio.length(vo) * 1000 + 900 : 0);
+    setTimeout(() => { if (F !== f || screen !== "fast") return; if (!f.prev) fastAct("fmNextTeam"); else fmFinish(); }, wait);
+  }, delay);
+}
 function fmFinish() {
   const total = fmTotal(), won = total >= 200;
   if (F.prev) {                                   // both teams played: 200 wins, otherwise closest to 200
@@ -1062,7 +1078,9 @@ function fmEnd(early = false) {
    NAME THAT CAROL: a clip plays, first team to buzz names the carol
    ========================================================= */
 let C = null;
-const CAROL_ROUNDS = 8, CAROL_FAST = 10;     // buzz within 10s of music = 20 points, after = 10
+const CAROL_ROUNDS = 8, CAROL_FAST = 10, CAROL_ANSWER = 10;
+/* The clock: while the carol plays it counts down the clip (pauses on a buzz).
+   After a buzz the team gets 10 seconds to name it. Buzz in the first 10 seconds of music = 20 points, later = 10. */
 function startCarol() {
   audio.play("gong"); keepAwake();
   C = { deck: freshPick(CAROLS, "carol-recent", CAROL_ROUNDS, x => x.id), i: 0, scores: [0, 0], stage: "intro", locked: [], buzz: null, buzzPid: null, clip: null, result: null };
@@ -1072,7 +1090,7 @@ function startCarol() {
 const carolNow = () => C.deck[C.i];
 async function carolRound() {
   C.stage = "intro"; C.locked = []; C.buzz = null; C.buzzPid = null; C.result = null; C.said = null;
-  C.clip?.stop();
+  C.clip?.stop(); clearInterval(C._tick); resetClock();
   C.clip = audio.clip(`assets/carols/${carolNow().id}.mp3`);
   C.clip.onend = () => { if (screen === "carol" && C.stage === "listen") carolReveal(false); };
   freshScene = true; render();
@@ -1083,7 +1101,18 @@ async function carolRound() {
   if (screen !== "carol") return;
   await C.clip.ready;
   if (screen !== "carol") return;
-  C.stage = "listen"; render(); C.clip.play();
+  C.stage = "listen"; render(); C.clip.play(); carolClock();
+}
+function carolClock() {
+  clearInterval(C._tick);
+  const c = C;
+  const upd = () => {
+    if (screen !== "carol" || C !== c) return clearInterval(c._tick);
+    if (c.stage !== "listen") return;                       // the answer clock owns the dial
+    const d = c.clip.buf?.duration || 30;
+    showClock(Math.ceil(d - c.clip.elapsed()), Math.round(d));
+  };
+  upd(); c._tick = setInterval(upd, 250);
 }
 function carolBuzz(t, pid = null) {
   if (C?.stage !== "listen" || C.locked.includes(t)) return;
@@ -1093,7 +1122,7 @@ function carolBuzz(t, pid = null) {
   const who = pid ? roster.find(p => p.pid === pid)?.name : null;
   card(`<div class="buzz-card t${t}"><div class="burst"></div><small>Buzzed in!</small><b>${esc(tName(t))}</b>${who ? `<em>${esc(who)}, name that carol!</em>` : ""}</div>`, "buzz", 1400);
   render();
-  setTimer(15, () => carolJudge(false), true);
+  setTimer(CAROL_ANSWER, () => carolJudge(false), true);
 }
 /* a typed/spoken title: correct only if this carol is the BEST match among all carols */
 function carolGuess(text, alts = []) {
@@ -1123,11 +1152,15 @@ function carolJudge(ok) {
   render();
 }
 function carolReveal(won, t = null, pts = 0) {
-  stopClock();
+  clearInterval(C._tick); resetClock();
   C.stage = "reveal"; C.result = { won, t, pts };
-  if (!C.clip.playing) C.clip.play();             // let the carol ring out under the reveal
-  if (won) { audio.play("applause", { vol: 0.8 }); setTimeout(() => audio.play("cheer", { vol: 0.5 }), 300); strobe("gold", 1800); confetti(90, { x: 0.5, y: 0.4 }); }
-  else audio.play("chime");
+  const c = C, ring = () => { if (screen === "carol" && C === c && c.stage === "reveal" && !c.clip.playing) c.clip.play(); };   // let the carol ring out under the reveal
+  if (won) {
+    sayCorrect();
+    setTimeout(() => audio.play("applause", { vol: 0.6 }), 900); setTimeout(() => audio.play("cheer", { vol: 0.45 }), 1100);
+    strobe("gold", 1800); confetti(90, { x: 0.5, y: 0.4 });
+    setTimeout(ring, 1700);                       // after the "Correct answer!" voice, not on top of it
+  } else { audio.play("chime"); ring(); }
   render();
 }
 function carolNext() {
@@ -1181,193 +1214,158 @@ screens.carol = {
 };
 
 /* =========================================================
-   CHRISTMAS SKETCH (Pictionary): one player draws on their phone, it appears live on the TV
+   EMOJI PICTIONARY: emoji clues pop up one by one; first team to buzz names it.
+   Points drop as more clues come out: 30 → 20 (all clues showing) → 10 (letter hint).
    ========================================================= */
-let K = null;
-const SKETCH_TURNS = 6, SKETCH_SECS = 60, PAPER = "#fffdf6";
-function startSketch() {
+let E = null;
+const EMOJI_ROUNDS = 8, EMOJI_SECS = 30, EMOJI_STEP = 4, EMOJI_HINT = 10, EMOJI_ANSWER = 10;
+function startEmoji() {
   audio.play("gong"); keepAwake();
-  K = { deck: freshPick(SKETCH_WORDS, "sketch-recent", SKETCH_TURNS + 6, x => x.w), turn: 0, scores: [0, 0], ptr: [0, 0], strokes: [], stage: "intro", skips: 0,
-        team: 0, word: { w: "", a: [] }, drawerPid: null, turnId: "" };     // complete state before the first draw
-  go("sketch");
-  sketchTurn();
+  E = { deck: freshPick(EMOJI_PUZZLES, "emoji-recent", EMOJI_ROUNDS, x => x.a), i: 0, scores: [0, 0], stage: "intro", locked: [], buzz: null, buzzPid: null,
+        shown: 0, left: EMOJI_SECS, hint: false, worth: 30, fresh: -1, result: null, said: null };
+  go("emoji");
+  emojiRound();
 }
-const sketchArtist = () => K.drawerPid ? roster.find(p => p.pid === K.drawerPid) : null;
-async function sketchTurn() {
-  K.team = K.turn % 2;
-  const r = teamRoster(K.team);
-  const artist = r.length ? r[K.ptr[K.team] % r.length] : null;
-  K.drawerPid = artist?.pid || null;
-  K.word = K.deck.shift() || SKETCH_WORDS[Math.floor(Math.random() * SKETCH_WORDS.length)];
-  K.strokes = []; K.stage = "intro"; K.result = null; K.msg = ""; K.turnId = Math.random().toString(36).slice(2, 8); K.skips = 0;
+const emojiNow = () => E.deck[E.i];
+const emojiWorth = () => E.hint ? 10 : E.shown < emojiNow().e.length ? 30 : 20;
+/* the answer as letter tiles: blanks, first letters after the hint, the full answer at the reveal */
+function emojiTiles(text, mode) {
+  return text.split(" ").map(w => `<span class="ew">${[...w].map((ch, i) => /[A-Za-z]/.test(ch)
+    ? `<i class="${mode === "all" || (mode === "hint" && i === 0) ? "on" : ""}">${mode === "all" || (mode === "hint" && i === 0) ? esc(ch.toUpperCase()) : ""}</i>`
+    : `<i class="p">${esc(ch)}</i>`).join("")}</span>`).join("");
+}
+async function emojiRound() {
+  clearInterval(E._iv);
+  Object.assign(E, { stage: "intro", locked: [], buzz: null, buzzPid: null, shown: 0, left: EMOJI_SECS, hint: false, worth: 30, fresh: -1, result: null, said: null });
+  resetClock();
   freshScene = true; render();
   audio.music("game");
   audio.play("timpani"); strobe("sweep", 2000);
-  await card(`<div class="round-card"><div class="rc-kicker">Sketch ${K.turn + 1} of ${SKETCH_TURNS}</div>
-    <div class="rc-coin note"><span>✎</span></div><div class="rc-title">${esc(tName(K.team))} draws!</div>
-    <div class="rc-sub">${artist ? `Artist: ${esc(artist.name)}. Check your phone` : "Artist: come draw on the screen"}</div></div>`, "round", 2400);
-  if (screen !== "sketch") return;
-  K.stage = "ready"; render();
+  await card(`<div class="round-card"><div class="rc-kicker">Puzzle ${E.i + 1} of ${E.deck.length}</div>
+    <div class="rc-coin emo-coin"><span>${emojiNow().e[0]}</span></div><div class="rc-title">Emoji Pictionary!</div><div class="rc-sub">${esc(emojiNow().c)} · buzz in when you know it</div></div>`, "round", 2300);
+  if (screen !== "emoji") return;
+  E.stage = "solve"; E.shown = 1; E.fresh = 0;
+  audio.play("pop");
+  render(); emojiRun();
 }
-function sketchStart() {
-  if (K?.stage !== "ready") return;
-  K.stage = "draw"; K.msg = "";
-  audio.play("whoosh"); render();
-  setTimer(SKETCH_SECS, () => sketchSteal(), true);
+/* one tick a second while the team is solving: new clue every few seconds, a hint near the end */
+function emojiRun() {
+  clearInterval(E._iv);
+  const e = E;
+  showClock(e.left, EMOJI_SECS);
+  e._iv = setInterval(() => {
+    if (screen !== "emoji" || E !== e || e.stage !== "solve") return clearInterval(e._iv);
+    e.left--;
+    const p = emojiNow(), gone = EMOJI_SECS - e.left;
+    let changed = false;
+    if (e.shown < p.e.length && gone >= e.shown * EMOJI_STEP) { e.fresh = e.shown; e.shown++; audio.play("pop"); changed = true; }
+    if (!e.hint && e.left <= EMOJI_HINT) { e.hint = true; audio.play("magic", { vol: 0.6 }); changed = true; }
+    if (e.left <= 5 && e.left > 0) audio.tick(e.left <= 3);
+    if (e.left <= 0) { clearInterval(e._iv); audio.play("timeup"); return emojiReveal(false); }
+    if (changed) render(); else showClock(e.left, EMOJI_SECS);
+  }, 1000);
 }
-function sketchSteal() {
-  if (K.stage !== "draw") return;
+function emojiBuzz(t, pid = null) {
+  if (E?.stage !== "solve" || E.locked.includes(t)) return;
+  clearInterval(E._iv);
+  E.worth = emojiWorth();
+  E.buzz = t; E.buzzPid = pid; E.stage = "answer";
+  audio.buzzer(t); strobe("flash", 700);
+  const who = pid ? roster.find(p => p.pid === pid)?.name : null;
+  card(`<div class="buzz-card t${t}"><div class="burst"></div><small>Buzzed in for ${E.worth}!</small><b>${esc(tName(t))}</b>${who ? `<em>${esc(who)}, what is it?</em>` : ""}</div>`, "buzz", 1400);
+  render();
+  setTimer(EMOJI_ANSWER, () => emojiJudge(false), true);
+}
+/* right only if THIS puzzle is the best match among all puzzles */
+function emojiGuess(text, alts = []) {
+  if (E?.stage !== "answer" || !String(text).trim()) return;
+  const now = emojiNow(), mine = [now.a, 1, now.alt], others = EMOJI_PUZZLES.filter(x => x !== now).map(x => [x.a, 1, x.alt]);
+  // right = a strong match for THIS puzzle, no other puzzle fits better, and the guess says most of it (or one of its listed ways)
+  const ok = [text, ...alts].some(t => { const sc = answerScore(t, mine); return sc >= 0.7 && coverage(t, mine) >= 0.6 && !others.some(o => answerScore(t, o) > sc); });
+  E.said = text;
+  emojiJudge(ok);
+}
+function emojiJudge(ok) {
+  if (E?.stage !== "answer") return;
   stopClock();
-  K.stage = "steal";
-  audio.play("steal"); strobe("red", 1800); audio.voice("vo-steal");
-  card(`<div class="steal-card"><div class="alarm"></div><b>STEAL!</b><small>${esc(tName(1 - K.team))}: one guess for 10 points!</small></div>`, "steal", 2000)
-    .then(() => { if (screen === "sketch" && K.stage === "steal") { render(); setTimer(15, () => sketchReveal(null, 0), true); } });
-  render();
-}
-/* does this guess name the secret word? (compared against ALL words, so "deer" ≠ "reindeer" mix-ups) */
-function sketchIsRight(text, alts = []) {
-  const all = SKETCH_WORDS.map(x => [x.w, 1, x.a]);
-  const i = bestMatch(text, alts, all, 0.8);
-  return i >= 0 && SKETCH_WORDS[i].w === K.word.w;
-}
-function sketchGuess(text, who = null, alts = []) {
-  text = String(text || "").trim();
-  if (!text || !["draw", "steal"].includes(K?.stage)) return;
-  const ok = sketchIsRight(text, alts);
-  if (ok) return sketchReveal(K.stage === "steal" ? 1 - K.team : K.team, null, who);
-  if (K.stage === "steal") { audio.wrong(); audio.play("gasp", { vol: 0.6 }); if (who) room?.sendTo(who.pid, { t: "result", kind: "wrong", text, strikes: 0, msg: "Not the word!" }); return sketchReveal(null, 0); }
-  audio.play("nope", { vol: 0.6 });
-  K.msg = `“${text}” isn't it… keep guessing!`;
-  if (who) room?.sendTo(who.pid, { t: "result", kind: "again", msg: `"${text}" isn't it. Keep guessing!` });
-  render();
-}
-function sketchReveal(team, forcePts = null, who = null) {
-  stopClock();
-  const pts = team === null ? 0 : forcePts ?? (K.stage === "steal" ? 10 : T.left >= 30 ? 30 : 20);
-  if (team !== null) {
-    K.scores[team] += pts;
-    audio.play("chime"); setTimeout(() => audio.play("applause", { vol: 0.7 }), 200); setTimeout(() => audio.play("cheer", { vol: 0.5 }), 500);
-    strobe("gold", 1800); confetti(100, { x: 0.5, y: 0.4 });
-    if (who) room?.sendTo(who.pid, { t: "result", kind: "correct", answer: K.word.w, pts });
-  } else audio.play("chime");
-  K.ptr[K.team]++;                                  // next time this team draws, a different artist
-  K.stage = "reveal"; K.result = { team, pts }; K.msg = "";
-  render();
-}
-function sketchNext() {
-  if (K.stage !== "reveal") return;
-  if (K.turn >= SKETCH_TURNS - 1) {
-    const sc = K.scores, w = sc[0] === sc[1] ? null : sc[0] > sc[1] ? 0 : 1;
-    return go("results", { kind: "sketch", winner: w, scores: sc, title: w === null ? "It's a TIE!" : `${tName(w)} wins!`, sub: "Christmas Sketch champions" });
+  const t = E.buzz, pid = E.buzzPid;
+  if (ok) {
+    E.scores[t] += E.worth;
+    if (pid && room) room.sendTo(pid, { t: "result", kind: "correct", answer: emojiNow().a, pts: E.worth });
+    return emojiReveal(true, t, E.worth);
   }
-  K.turn++; audio.play("whoosh"); sketchTurn();
+  audio.wrong(); setTimeout(() => audio.play("gasp", { vol: 0.7 }), 500);
+  if (pid && room) room.sendTo(pid, { t: "result", kind: "wrong", text: E.said, strikes: 0, msg: "Not this one!" });
+  E.locked.push(t); E.buzz = null; E.buzzPid = null; E.said = null;
+  if (E.locked.length >= 2) return emojiReveal(false);
+  const e = E;
+  card(`<div class="banner-card hot"><small>Not quite!</small><b>${esc(tName(1 - t))}, your chance!</b></div>`, "banner", 1400)
+    .then(() => { if (screen === "emoji" && E === e && e.stage === "answer") { e.stage = "solve"; render(); emojiRun(); } });
+  render();
 }
-function sketchSkip() {
-  if (!["ready", "draw"].includes(K.stage) || K.skips >= 1) return;
-  K.skips++; K.word = K.deck.shift() || K.word; K.strokes = []; redrawSketch();
-  audio.play("whoosh", { vol: 0.6 }); K.msg = "New word for the artist!"; render();
+function emojiReveal(won, t = null, pts = 0) {
+  clearInterval(E._iv); resetClock();
+  E.stage = "reveal"; E.shown = emojiNow().e.length; E.fresh = -1; E.result = { won, t, pts };
+  if (won) {
+    sayCorrect();
+    setTimeout(() => audio.play("applause", { vol: 0.6 }), 900); setTimeout(() => audio.play("cheer", { vol: 0.45 }), 1100);
+    strobe("gold", 1800); confetti(90, { x: 0.5, y: 0.4 });
+  } else audio.play("chime");
+  render();
 }
-/* ---- strokes from the artist's phone (or drawn right on the TV) ---- */
-function sketchStroke(m) {
-  if (!["ready", "draw"].includes(K.stage)) return;
-  if (K.stage === "ready") sketchStart();                 // first line starts the clock
-  let s = K.strokes.find(x => x.id === m.id);
-  if (!s) { s = { id: m.id, c: m.c, w: m.w, pts: [] }; K.strokes.push(s); }
-  const from = s.pts.length;
-  s.pts.push(...m.pts);
-  drawSegment(s, Math.max(0, from - 1));
+function emojiNext() {
+  if (E.stage !== "reveal") return;
+  if (E.i === E.deck.length - 1) {
+    const sc = E.scores, w = sc[0] === sc[1] ? null : sc[0] > sc[1] ? 0 : 1;
+    return go("results", { kind: "emoji", winner: w, scores: sc, title: w === null ? "It's a TIE!" : `${tName(w)} wins!`, sub: "Emoji Pictionary champions" });
+  }
+  E.i++; audio.play("whoosh"); emojiRound();
 }
-function sketchUndo() { K.strokes.pop(); redrawSketch(); }
-function sketchClear() { K.strokes = []; redrawSketch(); }
-function sketchCanvas() { return document.getElementById("sketchCanvas"); }
-function drawSegment(s, fromIdx) {
-  const cv = sketchCanvas(); if (!cv) return;
-  const g = cv.getContext("2d"), W = cv.width, H = cv.height;
-  g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = s.c; g.lineWidth = Math.max(2, s.w * W);
-  g.beginPath();
-  const p0 = s.pts[fromIdx]; if (!p0) return;
-  g.moveTo(p0[0] * W, p0[1] * H);
-  if (s.pts.length === 1) g.lineTo(p0[0] * W + 0.1, p0[1] * H + 0.1);
-  for (let i = fromIdx + 1; i < s.pts.length; i++) g.lineTo(s.pts[i][0] * W, s.pts[i][1] * H);
-  g.stroke();
-}
-function redrawSketch() {
-  const cv = sketchCanvas(); if (!cv) return;
-  const g = cv.getContext("2d"); g.fillStyle = PAPER; g.fillRect(0, 0, cv.width, cv.height);
-  K.strokes.forEach(s => drawSegment(s, 0));
-}
-/* host draws on the TV itself when the artist has no phone */
-function wireTvDrawing() {
-  const cv = sketchCanvas(); if (!cv || K.drawerPid || !["ready", "draw"].includes(K.stage)) return;
-  let cur = null;
-  const pt = e => { const r = cv.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
-  cv.onpointerdown = e => { try { cv.setPointerCapture(e.pointerId); } catch {} cur = { id: "tv" + Date.now(), c: K.tvColor || "#14214a", w: K.tvSize || 0.008, pts: [pt(e)] }; sketchStroke(cur); };
-  cv.onpointermove = e => { if (!cur) return; sketchStroke({ id: cur.id, c: cur.c, w: cur.w, pts: [pt(e)] }); };
-  cv.onpointerup = cv.onpointercancel = () => { cur = null; };
-}
-function sketchAct(a, v) {
-  if (a === "kStart") return sketchStart();
-  if (a === "kGot") return sketchReveal(K.stage === "steal" ? 1 - K.team : K.team);
-  if (a === "kMiss" && K.stage === "steal") { audio.wrong(); return sketchReveal(null, 0); }
-  if (a === "kSteal" && K.stage === "draw") return sketchSteal();
-  if (a === "kSkip") return sketchSkip();
-  if (a === "kReveal" && ["draw", "steal"].includes(K.stage)) return sketchReveal(null, 0);
-  if (a === "kNext") return sketchNext();
-  if (a === "kUndo") return sketchUndo();
-  if (a === "kClear") return sketchClear();
-  if (a === "kColor") { K.tvColor = v; return render(); }
+function emojiAct(a, v) {
+  if (a === "eBuzz") return emojiBuzz(+v);
+  if (a === "eRight") return emojiJudge(true);
+  if (a === "eWrong") return emojiJudge(false);
+  if (a === "eReveal" && (E.stage === "solve" || E.stage === "answer")) { stopClock(); return emojiReveal(false); }
+  if (a === "eNext") return emojiNext();
   if (a === "listen") return listenTV();
 }
-function sketchControls() {
-  if (!K) return [];
-  const st = K.stage, gotLabel = st === "steal" ? `✓ ${tName(1 - K.team)} stole it` : `✓ ${tName(K.team)} got it!`;
-  if (st === "ready") return [{ a: "kStart", label: "Start the clock ▶", kind: "gold", main: true }, ...(K.skips < 1 ? [{ a: "kSkip", label: "New word", kind: "ghost" }] : [])];
-  if (st === "draw") return [{ a: "kGot", label: gotLabel, kind: "gold" }, ...(K.skips < 1 ? [{ a: "kSkip", label: "New word", kind: "ghost" }] : []), { a: "kSteal", label: "Time's up → steal", kind: "red" }];
-  if (st === "steal") return [{ a: "kGot", label: gotLabel, kind: "gold" }, { a: "kMiss", label: "✕ Missed", kind: "x" }];
-  if (st === "reveal") return [{ a: "kNext", label: K.turn >= SKETCH_TURNS - 1 ? "Final results ▶" : "Next sketch ▶", kind: "gold", main: true }];
+function emojiControls() {
+  if (!E) return [];
+  if (E.stage === "solve") return [{ a: "eBuzz", v: 0, label: `${tName(0)} buzzed`, kind: "t0" }, { a: "eBuzz", v: 1, label: `${tName(1)} buzzed`, kind: "t1" }, { a: "eReveal", label: "Reveal the answer", kind: "ghost" }];
+  if (E.stage === "answer" && E.buzz !== null) return [{ a: "eRight", label: "✓ Correct", kind: "gold" }, { a: "eWrong", label: "✕ Wrong", kind: "x" }];
+  if (E.stage === "reveal") return [{ a: "eNext", label: E.i === E.deck.length - 1 ? "Final results ▶" : "Next puzzle ▶", kind: "gold", main: true }];
   return [];
 }
-const blanks = w => w.split(" ").map(part => part.replace(/[A-Za-z]/g, "_")).join("   ").split("").join(" ");
-screens.sketch = {
+screens.emoji = {
   enter() { audio.music("game"); },
   render() {
-    const st = K.stage, rem = remoteOn(), artist = sketchArtist(), tvDraw = !K.drawerPid && ["ready", "draw"].includes(st);
-    const res = K.result;
-    stage.innerHTML = `<div class="scene sketch">
+    const p = emojiNow(), st = E.stage, rem = remoteOn(), res = E.result;
+    const clues = p.e.map((x, i) => i < E.shown ? `<span class="emo ${i === E.fresh ? "pop" : ""}">${x}</span>` : `<span class="emo wait">?</span>`).join("");
+    const worth = st === "solve" ? emojiWorth() : E.worth;
+    stage.innerHTML = `<div class="scene emoji">
       <div class="spot-l"></div><div class="spot-r"></div>
-      <header class="scorebar">${[0, 1].map(t => `<div class="pod t${t} ${K.team === t && st !== "steal" || (st === "steal" && t === 1 - K.team) ? "lit" : ""}"><div class="pod-name">${esc(tName(t))}</div><div class="pod-score"><span>${K.scores[t]}</span></div></div>`).join(`<div class="bank-pod"><small>Sketch</small><b>${K.turn + 1}</b><em>of ${SKETCH_TURNS}</em></div>`)}</header>
-      <section class="sketch-wrap">
-        <div class="easel"><canvas id="sketchCanvas" width="960" height="600" class="${tvDraw ? "drawable" : ""}"></canvas>
-          ${st === "reveal" ? `<div class="sketch-word"><small>${res?.team !== null && res?.team !== undefined ? `${esc(tName(res.team))} +${res.pts}` : "The word was"}</small><b>${esc(K.word.w)}</b></div>` : ""}
-          ${st === "ready" && !tvDraw ? `<div class="easel-wait">${esc(artist?.name || "Artist")}, look at your phone and start drawing!</div>` : ""}
-        </div>
-        <aside class="sketch-side">
-          <div class="side-team t${K.team}"><small>Artist</small><b>${esc(artist?.name || tName(K.team))}</b><em>${esc(tName(K.team))}</em></div>
-          <div class="side-clock" id="clockSlot">${timerHTML()}</div>
-          <div class="side-blanks">${st === "reveal" ? esc(K.word.w.toUpperCase()) : esc(blanks(K.word.w))}</div>
-          <p class="side-hint">${st === "draw" ? `${esc(tName(K.team))}: guess on your phones or shout it out!` : st === "steal" ? `${esc(tName(1 - K.team))}: one guess to steal!` : st === "ready" ? "Clock starts with the first line" : ""}</p>
-          ${K.msg ? `<p class="side-msg">${esc(K.msg)}</p>` : ""}
-        </aside>
+      <header class="scorebar">${[0, 1].map(t => `<div class="pod t${t} ${E.buzz === t ? "lit" : ""} ${E.locked.includes(t) && st !== "reveal" ? "out" : ""}"><div class="pod-name">${esc(tName(t))}</div><div class="pod-score"><span>${E.scores[t]}</span></div></div>`).join(`<div class="bank-pod"><small>Puzzle</small><b>${E.i + 1}</b><em>of ${E.deck.length}</em></div>`)}</header>
+      <section class="emoji-stage ${st}">
+        <div class="emoji-cat">${esc(p.c)}</div>
+        <div class="emoji-row n${p.e.length}">${clues}</div>
+        <div class="emoji-tiles ${st === "reveal" ? "all" : E.hint ? "hint" : ""}">${emojiTiles(p.a, st === "reveal" ? "all" : E.hint ? "hint" : "")}</div>
+        ${st === "reveal" ? `<div class="emoji-result">${res?.won ? `<b>${esc(tName(res.t))} +${res.pts}</b>` : "<b>Nobody got it!</b>"}</div>`
+          : `<div class="emoji-hint">${st === "answer" ? `<b>${esc(tName(E.buzz ?? 0))}</b>, what is it?` : st === "solve" ? "What do these emojis spell? Buzz in!" : "Get ready…"}</div>`}
       </section>
+      <footer class="lower-third"><div class="lt-left"><span class="lt-tag">${st === "answer" ? "ANSWER" : st === "reveal" ? "REVEAL" : "SOLVE"}</span><p>${st === "solve" ? `Buzz now for <b>${worth} points</b>${worth === 30 ? " · more clues coming" : worth === 20 ? " · hint coming" : " · last chance!"}` : st === "answer" ? `Type or say it · worth <b>${worth}</b>` : st === "reveal" ? (res?.won ? "Correct!" : "Here's the answer") : ""}</p></div>
+        <div class="lt-right"><div id="clockSlot">${timerHTML()}</div></div></footer>
       <div class="host-dock wide">
-        ${["draw", "steal"].includes(st) ? `<form class="tv-answer" data-form="tvAnswer" autocomplete="off"><input id="tvAnswer" placeholder="Type a guess…" maxlength="40" spellcheck="false" enterkeyhint="go">
-          <button type="button" class="dbtn mic ${listening ? "on" : ""} ${SR ? "" : "nosr"}" data-act="act" data-v="listen:">${icon("mic")}</button><button class="dbtn gold" type="submit">Guess</button></form>` : ""}
-        ${tvDraw ? `<span class="tv-pens">${["#14214a", "#d42a3c", "#1fa36b", "#2d64cc", "#8a5a14", "#f0b840"].map(c => `<button class="pen ${(K.tvColor || "#14214a") === c ? "on" : ""}" style="background:${c}" data-act="act" data-v="kColor:${c}"></button>`).join("")}
-          <button class="dbtn ghost" data-act="act" data-v="kUndo:">Undo</button><button class="dbtn ghost peek-word" data-hold="word">Hold to see word</button></span>` : ""}
-        ${rem ? `<div class="remote-badge">${icon("key")} Host remote</div>` : `<span class="dock-label">HOST</span>${sketchControls().map(x => `<button class="dbtn ${x.kind}" data-act="act" data-v="${x.a}:${x.v ?? ""}">${x.label}</button>`).join("")}`}
+        ${st === "answer" ? `<form class="tv-answer" data-form="tvAnswer" autocomplete="off"><input id="tvAnswer" placeholder="Type the answer…" maxlength="60" spellcheck="false" enterkeyhint="go">
+          <button type="button" class="dbtn mic ${listening ? "on" : ""} ${SR ? "" : "nosr"}" data-act="act" data-v="listen:">${icon("mic")}</button><button class="dbtn gold" type="submit">Check</button></form>` : ""}
+        ${rem ? `<div class="remote-badge">${icon("key")} Host remote</div>` : `<span class="dock-label">HOST</span>${emojiControls().map(x => `<button class="dbtn ${x.kind}" data-act="act" data-v="${x.a}:${x.v ?? ""}">${x.label}</button>`).join("")}`}
       </div>
       <button class="back-btn" data-act="home">${icon("home")}</button>
     </div>`;
-    redrawSketch();
-    wireTvDrawing();
-    const peek = stage.querySelector("[data-hold=word]");
-    if (peek) {
-      const show = () => { peek.textContent = K.word.w.toUpperCase(); peek.classList.add("showing"); };
-      const hide = () => { peek.textContent = "Hold to see word"; peek.classList.remove("showing"); };
-      peek.onpointerdown = show; peek.onpointerup = peek.onpointerleave = peek.onpointercancel = hide;
-    }
+    E.fresh = -1;                     // a clue pops in once, never again on later redraws
   }
 };
+/* "Correct answer!" voice (falls back to "Great answer" until that file is added) */
+function sayCorrect() { if (!audio.voice("vo-correct")) audio.voice("vo-great"); }
 
 /* =========================================================
    CELEBRATION (win screen): bouncing gifts, ornaments, stars, coins
@@ -1481,7 +1479,7 @@ actions.fmAll = () => {
   F.phase = "final"; F.tops = F.tops || 0;
   go("fast", null);
 };
-actions.again = () => { if (R.kind === "fast") startFast(F?.team ?? 0); else if (R.kind === "arcade") startArcade(); else startSurvey(); };
+actions.again = () => { const k = R.kind; if (k === "fast") startFast(F?.team ?? 0); else if (k === "arcade") startArcade(); else if (k === "carol") startCarol(); else if (k === "emoji") startEmoji(); else startSurvey(); };
 actions.fastFromResults = () => startFast(R.winner ?? 0);
 
 /* =========================================================
@@ -1510,7 +1508,7 @@ screens.how = {
    ========================================================= */
 function playerView(pid) {
   const me = roster.find(p => p.pid === pid);
-  const base = { screen, teams: [tName(0), tName(1)], scores: G && screen === "survey" ? G.scores : A && screen === "arcade" ? A.scores : screen === "results" && R?.scores?.length === 2 ? R.scores : [0, 0], team: me?.team ?? null, name: me?.name || "" };
+  const base = { screen, teams: [tName(0), tName(1)], scores: G && screen === "survey" ? G.scores : A && screen === "arcade" ? A.scores : C && screen === "carol" ? C.scores : E && screen === "emoji" ? E.scores : screen === "results" && R?.scores?.length === 2 ? R.scores : [0, 0], team: me?.team ?? null, name: me?.name || "" };
   let status = "Watch the TV!", buzz = "off", tone = "idle";
   if (screen === "lobby") status = me?.team === null || me?.team === undefined ? "Pick your team!" : "You're in! Waiting for the host to start…";
   if (screen === "survey" && G) {
@@ -1539,22 +1537,17 @@ function playerView(pid) {
     else if (C.stage === "answer") status = C.buzz === me?.team ? (C.buzzPid === pid || !C.buzzPid ? "You buzzed! What's the carol?" : `${roster.find(p => p.pid === C.buzzPid)?.name || "Your teammate"} is answering`) : `${tName(C.buzz ?? 0)} buzzed in!`;
     else if (C.stage === "reveal") status = C.result?.won ? `${tName(C.result.t)} got it: ${carolNow().title}!` : `It was ${carolNow().title}`;
   }
-  if (screen === "sketch" && K) {
-    const artist = pid === K.drawerPid, mine = me?.team === K.team;
-    if (artist) { status = K.stage === "ready" ? "You're the artist! Draw this:" : K.stage === "draw" ? "Draw it! No letters or numbers" : K.stage === "steal" ? "Time's up! The other team is stealing" : K.stage === "reveal" ? (K.result?.team === K.team ? "They got it! Great drawing!" : `It was: ${K.word.w}`) : "Get ready…"; tone = "hot"; }
-    else if (K.stage === "draw") status = mine ? "What is it? Guess!" : `${tName(K.team)} is guessing. Get ready to steal!`;
-    else if (K.stage === "steal") status = !mine ? "STEAL! One guess, make it count!" : "The other team is trying to steal…";
-    else if (K.stage === "reveal") status = `It was: ${K.word.w}`;
-    else status = `${sketchArtist()?.name || tName(K.team)} is about to draw. Watch the TV!`;
+  if (screen === "emoji" && E) {
+    const mine = me && me.team !== null;
+    if (E.stage === "solve" && mine && !E.locked.includes(me.team)) { buzz = "ready"; status = `What is it? Buzz for ${emojiWorth()}!`; tone = "hot"; }
+    else if (E.stage === "solve") status = mine ? "Your team already guessed. Watch!" : "Watch the clues!";
+    else if (E.stage === "answer") status = E.buzz === me?.team ? (E.buzzPid === pid || !E.buzzPid ? "You buzzed! What is it?" : `${roster.find(p => p.pid === E.buzzPid)?.name || "Your teammate"} is answering`) : `${tName(E.buzz ?? 0)} buzzed in!`;
+    else if (E.stage === "reveal") status = E.result?.won ? `${tName(E.result.t)} got it: ${emojiNow().a}!` : `It was: ${emojiNow().a}`;
   }
   if (screen === "results") status = R?.title || "Game over!";
   let answer = screen === "survey" && G && me ? mayAnswer(me) : false;   // shows the type / mic box
   if (screen === "carol" && C?.stage === "answer" && me && C.buzz === me.team && (!C.buzzPid || C.buzzPid === pid)) answer = true;
-  let sketch = null;
-  if (screen === "sketch" && K && me) {
-    if (pid === K.drawerPid) sketch = { artist: true, word: K.word.w, stage: K.stage, turnId: K.turnId, canSkip: K.skips < 1 && ["ready", "draw"].includes(K.stage) };
-    else if ((K.stage === "draw" && me.team === K.team) || (K.stage === "steal" && me.team === 1 - K.team)) answer = true;
-  }
+  if (screen === "emoji" && E?.stage === "answer" && me && E.buzz === me.team && (!E.buzzPid || E.buzzPid === pid)) answer = true;
   const pp = screen === "survey" && G?.stage === "choose" && me?.team === G.fo.winner;
   let q = screen === "survey" && G ? G.round.q : "", mode = "survey", choices = null, answerNow = answer;
   if (screen === "fast" && F) {
@@ -1575,8 +1568,9 @@ function playerView(pid) {
     answerNow = false;
     if (!mine && A.picked === null) choices = choices.map(ch => ({ ...ch, state: "locked" }));
   }
-  if (sketch) mode = "sketch";
-  return { ...base, status, buzz, tone, answer: answerNow, mode, choices, pp, sketch, pending: !!G?.pending && screen === "survey", q };
+  if (screen === "emoji" && E) { mode = "emoji"; q = E.deck[E.i].e.slice(0, E.shown).join(" "); }
+  if (screen === "carol") mode = "carol";
+  return { ...base, status, buzz, tone, answer: answerNow, mode, choices, pp, pending: !!G?.pending && screen === "survey", q };
 }
 function hostView() {
   const v = { screen, teams: [tName(0), tName(1)] };
@@ -1591,7 +1585,7 @@ function hostView() {
   if (screen === "results") v.controls = [{ a: "again", label: "Play again", kind: "gold" }, ...(R?.kind === "survey" ? [{ a: "fastFromResults", label: "Fast Money", kind: "red" }] : []), { a: "menu", label: "Menu", kind: "ghost" }];
   if (screen === "lobby") v.controls = [{ a: "startGameRemote", label: "Start the show ▶", kind: "gold" }];
   if (screen === "carol" && C) Object.assign(v, { prompt: `Now playing (only you can see): ${carolNow().title}`, controls: carolControls() });
-  if (screen === "sketch" && K) Object.assign(v, { prompt: `Secret word (only you + the artist): ${K.word.w}`, controls: sketchControls() });
+  if (screen === "emoji" && E) Object.assign(v, { prompt: `Answer (only you can see): ${emojiNow().a}`, q: emojiNow().e.join(" "), controls: emojiControls() });
   if (screen === "fast" && F && (F.phase === "rev1" || F.phase === "rev2")) {
     const p = F.phase === "rev1" ? 0 : 1;
     v.fmFixRows = F.qs.slice(0, F.shown[p]).map((q, qi) => ({ p, q: qi, question: q.q, said: F.fixed?.[`${p}.${qi}`] ?? F.ans[p][qi] ?? "", pick: F.pick[p][qi], options: q.a.map(([t, pts], i) => ({ i, label: `${t} · ${pts}` })) }));
@@ -1609,4 +1603,4 @@ history.replaceState({ screen: "cover" }, "");
 screen = "cover"; document.body.dataset.screen = "cover";
 document.getElementById("cover").hidden = false;
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js");
-window.__CSS = { S, get G() { return G; }, get F() { return F; }, get A() { return A; }, get room() { return room; }, get K() { return K; }, get C() { return C; }, go, act };
+window.__CSS = { S, get G() { return G; }, get F() { return F; }, get A() { return A; }, get room() { return room; }, get E() { return E; }, get C() { return C; }, go, act };

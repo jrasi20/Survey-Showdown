@@ -69,12 +69,28 @@ function soundsLike(guess, variant) {
   return hits === v.length ? 0.62 : 0;
 }
 
+/** how well a guess matches one answer (0..1), over the answer and its aliases */
+export function answerScore(guess, ans) {
+  return Math.max(...variants(ans).map(v => Math.max(score(guess, v), soundsLike(guess, v))));
+}
 /** index of the best-matching answer, or -1 if nothing on the board matches */
 export function matchAnswer(guess, answers, min = 0.6) {
   let best = -1, bestScore = 0;
   answers.forEach((ans, i) => {
-    const s = Math.max(...variants(ans).map(v => Math.max(score(guess, v), soundsLike(guess, v))));
+    const s = answerScore(guess, ans);
     if (s > bestScore) { bestScore = s; best = i; }
   });
   return bestScore >= min ? best : -1;
+}
+
+/** best share (0..1) of an answer's key words that the guess actually says, over the answer and its aliases.
+    Used for phrase answers so one word ("santa") can't claim a whole phrase ("cookies and milk for santa"). */
+export function coverage(guess, ans) {
+  const gt = tokens(guess);
+  if (!gt.length) return 0;
+  return Math.max(0, ...variants(ans).map(v => {
+    if (norm(v) === norm(guess)) return 1;
+    const vt = tokens(v).filter(w => w.length >= 3);
+    return vt.length ? vt.filter(w => gt.some(x => close(x, w))).length / vt.length : 0;
+  }));
 }
