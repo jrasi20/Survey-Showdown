@@ -1,11 +1,11 @@
 // Christmas Bible Survey Showdown: TV / HOST SCREEN
 // The TV is a 1600x900 broadcast stage scaled to fit. Phones join by QR:
 // players get team buzzers, the host gets a private answer remote.
-import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, EMOJI_PUZZLES, shuffle } from "./data.js?v=13";
-import { audio } from "./audio.js?v=13";
-import { startSnow, confetti, confettiRain, countUp } from "./fx.js?v=13";
-import { Room, joinUrl } from "./net.js?v=13";
-import { matchAnswer, answerScore, coverage } from "./match.js?v=13";
+import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, EMOJI_PUZZLES, shuffle } from "./data.js?v=15";
+import { audio } from "./audio.js?v=15";
+import { startSnow, confetti, confettiRain, countUp } from "./fx.js?v=15";
+import { Room, joinUrl } from "./net.js?v=15";
+import { matchAnswer, answerScore, coverage } from "./match.js?v=15";
 
 /* ================= state ================= */
 const store = {
@@ -628,8 +628,19 @@ function tvSubmit(v, alts = []) {
   else if (screen === "carol" && C) carolGuess(v, alts);
   else if (screen === "emoji" && E) emojiGuess(v, alts);
 }
+/* how to dictate when the browser can't listen itself (the words land in the focused answer box) */
+function dictationTip() {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|Android/i.test(ua)) return "Tap the microphone on your keyboard, speak, then press Lock in.";
+  if (/Windows/i.test(ua)) return "Press the Windows key + H, speak, then press Enter. (Or use Chrome or Edge for the mic button.)";
+  if (/Mac/i.test(ua)) return "Press the Fn (globe) key twice, speak, then press Enter. (Or use Chrome or Safari for the mic button.)";
+  return "This browser can't hear answers. Please type them, or open the game in Chrome.";
+}
 function listenTV() {
-  if (!SR) { card(`<div class="banner-card"><b>Voice answers</b><small>Use Chrome, Edge or Safari to answer by voice. Typing works everywhere!</small></div>`, "banner", 2600); return; }
+  if (!SR) {               // Firefox & co. have no built-in speech: the computer's own voice typing fills the box instead
+    const box = document.getElementById("tvAnswer"); box?.focus();
+    card(`<div class="banner-card"><b>Talk with voice typing</b><small>${esc(dictationTip())}</small></div>`, "banner", 4200); return;
+  }
   const ok = (screen === "survey" && G && LIVE.includes(G.stage)) || (screen === "fast" && F && fmLive()) || (screen === "carol" && C?.stage === "answer") || (screen === "emoji" && E?.stage === "answer");
   if (!ok) return;
   if (listening) { try { recog?.stop(); } catch {} return; }
@@ -1218,15 +1229,18 @@ screens.carol = {
    Points drop as more clues come out: 30 → 20 (all clues showing) → 10 (letter hint).
    ========================================================= */
 let E = null;
-const EMOJI_ROUNDS = 8, EMOJI_SECS = 30, EMOJI_STEP = 4, EMOJI_HINT = 10, EMOJI_ANSWER = 10;
+const EMOJI_SECS = 30, EMOJI_STEP = 4, EMOJI_HINT = 10, EMOJI_ANSWER = 10;
 function startEmoji() {
   audio.play("gong"); keepAwake();
-  E = { deck: freshPick(EMOJI_PUZZLES, "emoji-recent", EMOJI_ROUNDS, x => x.a), i: 0, scores: [0, 0], stage: "intro", locked: [], buzz: null, buzzPid: null,
+  E = { deck: emojiDeck(), i: 0, scores: [0, 0], stage: "intro", locked: [], buzz: null, buzzPid: null,
         shown: 0, left: EMOJI_SECS, hint: false, worth: 30, fresh: -1, result: null, said: null };
   go("emoji");
   emojiRound();
 }
 const emojiNow = () => E.deck[E.i];
+/* easy → hard: 3 easy (one or two words), 3 medium, 2 hard; each level avoids recently seen puzzles */
+const EMOJI_LEVELS = [[1, 3], [2, 3], [3, 2]], LEVEL_NAME = { 1: "Easy", 2: "Medium", 3: "Hard" };
+function emojiDeck() { return EMOJI_LEVELS.flatMap(([d, n]) => freshPick(EMOJI_PUZZLES.filter(x => x.d === d), `emoji-recent-${d}`, n, x => x.a)); }
 const emojiWorth = () => E.hint ? 10 : E.shown < emojiNow().e.length ? 30 : 20;
 /* the answer as letter tiles: blanks, first letters after the hint, the full answer at the reveal */
 function emojiTiles(text, mode) {
@@ -1239,9 +1253,9 @@ async function emojiRound() {
   Object.assign(E, { stage: "intro", locked: [], buzz: null, buzzPid: null, shown: 0, left: EMOJI_SECS, hint: false, worth: 30, fresh: -1, result: null, said: null });
   resetClock();
   freshScene = true; render();
-  audio.music("game");
+  audio.music("theme");
   audio.play("timpani"); strobe("sweep", 2000);
-  await card(`<div class="round-card"><div class="rc-kicker">Puzzle ${E.i + 1} of ${E.deck.length}</div>
+  await card(`<div class="round-card"><div class="rc-kicker">Puzzle ${E.i + 1} of ${E.deck.length} · ${LEVEL_NAME[emojiNow().d]}</div>
     <div class="rc-coin emo-coin"><span>${emojiNow().e[0]}</span></div><div class="rc-title">Emoji Pictionary!</div><div class="rc-sub">${esc(emojiNow().c)} · buzz in when you know it</div></div>`, "round", 2300);
   if (screen !== "emoji") return;
   E.stage = "solve"; E.shown = 1; E.fresh = 0;
@@ -1337,7 +1351,7 @@ function emojiControls() {
   return [];
 }
 screens.emoji = {
-  enter() { audio.music("game"); },
+  enter() { audio.music("theme"); },
   render() {
     const p = emojiNow(), st = E.stage, rem = remoteOn(), res = E.result;
     const clues = p.e.map((x, i) => i < E.shown ? `<span class="emo ${i === E.fresh ? "pop" : ""}">${x}</span>` : `<span class="emo wait">?</span>`).join("");
@@ -1346,7 +1360,7 @@ screens.emoji = {
       <div class="spot-l"></div><div class="spot-r"></div>
       <header class="scorebar">${[0, 1].map(t => `<div class="pod t${t} ${E.buzz === t ? "lit" : ""} ${E.locked.includes(t) && st !== "reveal" ? "out" : ""}"><div class="pod-name">${esc(tName(t))}</div><div class="pod-score"><span>${E.scores[t]}</span></div></div>`).join(`<div class="bank-pod"><small>Puzzle</small><b>${E.i + 1}</b><em>of ${E.deck.length}</em></div>`)}</header>
       <section class="emoji-stage ${st}">
-        <div class="emoji-cat">${esc(p.c)}</div>
+        <div class="emoji-cat">${LEVEL_NAME[p.d]} · ${esc(p.c)}</div>
         <div class="emoji-row n${p.e.length}">${clues}</div>
         <div class="emoji-tiles ${st === "reveal" ? "all" : E.hint ? "hint" : ""}">${emojiTiles(p.a, st === "reveal" ? "all" : E.hint ? "hint" : "")}</div>
         ${st === "reveal" ? `<div class="emoji-result">${res?.won ? `<b>${esc(tName(res.t))} +${res.pts}</b>` : "<b>Nobody got it!</b>"}</div>`

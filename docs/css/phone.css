@@ -129,7 +129,7 @@ input:focus{border-color:var(--gold)}
 .opt.right{background:linear-gradient(180deg,#3df0a6,#0b7a4c);border-color:#d6ffe9}
 .opt.wrong{background:linear-gradient(180deg,#ff5b6a,#7a0f1c)}
 .opt.dim,.opt.locked{opacity:.45}
-.mic-btn.nosr{opacity:.6}
+.mic-btn.nosr{opacity:1}
 .toast{position:fixed;left:16px;right:16px;bottom:max(24px,env(safe-area-inset-bottom));z-index:60;padding:16px;border-radius:16px;background:#111a33f2;border:2px solid var(--gold);font-weight:700;text-align:center;animation:pop .3s both}
 .toast.out{animation:resOut .4s both}
 

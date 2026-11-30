@@ -1,5 +1,5 @@
 // Phone controller: a player's team buzzer, or the host's secret answer remote.
-import { Client } from "./net.js?v=13";
+import { Client } from "./net.js?v=15";
 
 const $ = s => document.querySelector(s);
 const app = $("#app");
@@ -145,7 +145,11 @@ function sendAnswer(text, alts = []) {
 }
 function toggleMic() {
   unlock();
-  if (!SR) { toast("Voice answers work in Chrome (Android) or Safari (iPhone). Please type your answer!"); return; }
+  if (!SR) {          // e.g. Firefox: no built-in speech, but the phone keyboard's own mic types into the box
+    const box = $("#ans"); box?.focus();
+    toast(/iPhone|iPad|Android/i.test(navigator.userAgent) ? "Tap the 🎤 on your keyboard and say your answer, then press Send." : "Use your device's voice typing (Windows: Win + H · Mac: press Fn twice), then press Send.");
+    return;
+  }
   if (listening) { try { recog?.stop(); } catch {} return; }
   recog = new SR(); recog.lang = "en-US"; recog.interimResults = true; recog.maxAlternatives = 3;
   let done = false;

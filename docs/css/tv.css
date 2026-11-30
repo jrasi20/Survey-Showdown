@@ -553,7 +553,7 @@ body.portrait-phone:not([data-screen="cover"]) #rotate-hint{display:flex}
 .nc-bar{width:520px;height:10px;border-radius:5px;background:#ffffff22;overflow:hidden;position:relative}
 .nc-bar::after{content:"";position:absolute;inset:0;background:var(--metal-h);transform-origin:left;animation:ncFill 4.1s linear both}
 @keyframes ncFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-.dbtn.mic.nosr{opacity:.55}
+.dbtn.mic.nosr{opacity:1}
 
 /* ---------- v7 Fast Money ---------- */
 .fm-board-wrap.hidden{visibility:hidden}
