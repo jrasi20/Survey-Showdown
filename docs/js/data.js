@@ -343,6 +343,152 @@ export const EMOJI_PUZZLES = [
   {d:3, c:"Carol", e:["👂","👼","🎶"], a:"Hark! The Herald Angels Sing", alt:["hark the herald angels sing","hark the herald","herald angels"]}
 ];
 
+// Fact or Fiction: everyone answers on their phone. f = true means FACT. n = the "Did you know?" line
+export const FACT_FICTION = [
+  {q:"The Bible says there were three wise men.", f:false, n:"Matthew 2 lists three gifts, but never says how many wise men came."},
+  {q:"Jesus was born in Bethlehem.", f:true, n:"Luke 2:4-7. The prophet Micah had foretold it (Micah 5:2)."},
+  {q:"The Bible says Mary rode a donkey to Bethlehem.", f:false, n:"Luke 2 never mentions a donkey. It's a much-loved tradition!"},
+  {q:"Angels told shepherds about Jesus' birth.", f:true, n:"Luke 2:8-12. The shepherds were out in the fields at night."},
+  {q:"The wise men visited baby Jesus in the stable on the night He was born.", f:false, n:"Matthew 2:11 says they found Him in a house, probably much later."},
+  {q:"Baby Jesus was laid in a manger, an animals' feeding trough.", f:true, n:"Luke 2:7."},
+  {q:"The angel Gabriel told Mary she would have a baby.", f:true, n:"Luke 1:26-31."},
+  {q:"King Herod was happy to hear about baby Jesus.", f:false, n:"Matthew 2:3 says Herod was deeply troubled."},
+  {q:"Joseph was a carpenter.", f:true, n:"Matthew 13:55 calls Jesus 'the carpenter's son'."},
+  {q:"Mary and Joseph lived in Nazareth before Jesus was born.", f:true, n:"Luke 2:4. They traveled from Nazareth to Bethlehem."},
+  {q:"The wise men followed a star.", f:true, n:"Matthew 2:9. The star stopped over the place where Jesus was."},
+  {q:"The Bible says Jesus was born on December 25.", f:false, n:"The Bible never gives a date. Christians chose a day to celebrate."},
+  {q:"Jesus' family escaped to Egypt to keep Him safe.", f:true, n:"Matthew 2:13-14. An angel warned Joseph in a dream."},
+  {q:"An angel spoke to Joseph in a dream.", f:true, n:"Matthew 1:20, and again in Matthew 2:13."},
+  {q:"The shepherds brought a lamb as a gift for Jesus.", f:false, n:"Luke 2 doesn't mention any gift from the shepherds."},
+  {q:"The name Jesus means 'the Lord saves'.", f:true, n:"Matthew 1:21: He will save His people from their sins."},
+  {q:"Immanuel means 'God with us'.", f:true, n:"Matthew 1:23."},
+  {q:"Mary's relative Elizabeth had a baby named John.", f:true, n:"Luke 1:57-60. He grew up to be John the Baptist."},
+  {q:"Zechariah couldn't speak until baby John was named.", f:true, n:"Luke 1:20 and 1:63-64."},
+  {q:"The Bible says the animals in the stable bowed down to Jesus.", f:false, n:"That's an old legend. The Bible doesn't mention it."},
+  {q:"Simeon waited in the temple to see the Messiah.", f:true, n:"Luke 2:25-26. God promised he would see Him."},
+  {q:"Anna was 84 years old when she saw baby Jesus.", f:true, n:"Luke 2:36-38. She worshiped in the temple day and night."},
+  {q:"Candy canes are mentioned in the Bible.", f:false, n:"Candy canes came along over 1,500 years later!"},
+  {q:"The first Christmas cards were sent in the 1840s.", f:true, n:"The first ones were printed in England in 1843."},
+  {q:"Christmas trees were first used in America.", f:false, n:"The tradition is usually traced to Germany."},
+  {q:"'Silent Night' was first sung in Austria.", f:true, n:"On Christmas Eve 1818, in the village of Oberndorf."},
+  {q:"The wise men brought gold, frankincense and myrrh.", f:true, n:"Matthew 2:11."},
+  {q:"There was no room for Mary and Joseph in the inn.", f:true, n:"Luke 2:7."},
+  {q:"The shepherds kept the good news a secret.", f:false, n:"Luke 2:17: they spread the word to everyone!"},
+  {q:"Jesus was born while Caesar Augustus ruled Rome.", f:true, n:"Luke 2:1. His census sent Joseph to Bethlehem."},
+  {q:"Mary grew up in Bethlehem.", f:false, n:"The angel visited Mary in Nazareth (Luke 1:26-27)."},
+  {q:"A huge choir of angels praised God in the sky.", f:true, n:"Luke 2:13-14: 'a multitude of the heavenly host'."},
+  {q:"Saint Nicholas was a real person.", f:true, n:"He was a kind bishop who lived about 1,700 years ago."},
+  {q:"Joseph's family line went back to King David.", f:true, n:"Matthew 1 and Luke 2:4."},
+  {q:"Jesus was given His name on the day He was born.", f:false, n:"Luke 2:21: He was named when He was eight days old."},
+  {q:"All four Gospels tell the Christmas story.", f:false, n:"Only Matthew and Luke tell about Jesus' birth."},
+  {q:"Poinsettias first grew wild in Mexico.", f:true, n:"In Mexico they're called 'Flor de Nochebuena', the Christmas Eve flower."}
+];
+
+// Who Am I? Clues go from hard to easy. d = level
+export const WHO_AM_I = [
+  {d:1, c:["An angel visited me with big news","I said, 'I am the Lord's servant'","I traveled to Bethlehem","I am Jesus' mother"], a:"Mary", alt:["mother mary","virgin mary"]},
+  {d:1, c:["I worked with wood","An angel spoke to me in a dream","I took Mary to be my wife","I am Jesus' earthly father"], a:"Joseph", alt:["joseph the carpenter"]},
+  {d:1, c:["I am an angel","I stand in the presence of God","I visited Zechariah, then Mary","My name starts with G"], a:"Gabriel", alt:["angel gabriel","the angel gabriel"]},
+  {d:1, c:["I lived in a palace in Jerusalem","Wise men came to visit me","I was jealous of a baby King","I was the wicked king"], a:"King Herod", alt:["herod"]},
+  {d:1, c:["We worked the night shift","We were out in the fields","Angels surprised us","We took care of sheep"], a:"The shepherds", alt:["shepherds","shepherd"]},
+  {d:1, c:["We came from the east","We studied the sky","We brought very costly gifts","We followed a star to find Jesus"], a:"The wise men", alt:["wise men","magi","three kings","three wise men"]},
+  {d:2, c:["I was old when I had my first baby","My husband was a priest","Mary came to visit me","My son was John the Baptist"], a:"Elizabeth", alt:["elisabeth"]},
+  {d:2, c:["I was a priest","I burned incense in the temple","I couldn't speak for months","My son was John the Baptist"], a:"Zechariah", alt:["zacharias","zachariah","zecharia"]},
+  {d:2, c:["I leaped for joy before I was born","My parents were very old","I wore clothes of camel's hair","I prepared the way for Jesus"], a:"John the Baptist", alt:["john","john baptist"]},
+  {d:2, c:["I ruled from Rome","I ordered everyone to be counted","Because of me, Joseph went to Bethlehem","I was the emperor"], a:"Caesar Augustus", alt:["caesar","augustus","the emperor","emperor"]},
+  {d:2, c:["I appeared in the east","I went ahead of travelers","I stopped over a house","Wise men followed me"], a:"The star", alt:["star","star of bethlehem","bethlehem star"]},
+  {d:2, c:["I'm usually full of hay","Animals eat from me","A baby slept in me","I'm in every Nativity scene"], a:"The manger", alt:["manger","feeding trough","trough"]},
+  {d:3, c:["I was a good man in Jerusalem","God promised I'd see the Messiah before I died","I held baby Jesus in the temple","My name starts with S"], a:"Simeon", alt:["simon"]},
+  {d:3, c:["I was a prophet","I was 84 years old","I worshiped in the temple day and night","I thanked God when I saw baby Jesus"], a:"Anna", alt:["ana","anna the prophetess"]},
+  {d:3, c:["I was a prophet long before Jesus","I wrote that a ruler would come from a small town","I named the town: Bethlehem","My book is near the end of the Old Testament"], a:"Micah", alt:["prophet micah","mica"]},
+  {d:3, c:["I was a prophet","I wrote that a virgin would have a son","I called Him 'Prince of Peace'","My name starts with I"], a:"Isaiah", alt:["prophet isaiah","isaiah the prophet"]},
+  {d:3, c:["People asked if anything good could come from me","I'm a town in Galilee","Mary lived here when the angel came","Jesus grew up here"], a:"Nazareth", alt:["nazereth"]},
+  {d:3, c:["My name means 'house of bread'","King David grew up here","I'm called the City of David","Jesus was born here"], a:"Bethlehem", alt:["betlehem"]}
+];
+
+// Finish the Verse (King James Version, public domain). v = the verse with ___ for the missing word
+export const VERSES = [
+  {d:1, v:"For unto you is born this day in the city of David a ___, which is Christ the Lord.", r:"Luke 2:11", a:"Saviour", alt:["savior"]},
+  {d:1, v:"And she brought forth her firstborn son, and wrapped him in swaddling clothes, and laid him in a ___.", r:"Luke 2:7", a:"manger", alt:[]},
+  {d:1, v:"Glory to God in the highest, and on earth ___, good will toward men.", r:"Luke 2:14", a:"peace", alt:[]},
+  {d:1, v:"For we have seen his ___ in the east, and are come to worship him.", r:"Matthew 2:2", a:"star", alt:[]},
+  {d:1, v:"Fear not: for, behold, I bring you good tidings of great ___.", r:"Luke 2:10", a:"joy", alt:[]},
+  {d:1, v:"And thou shalt call his name ___: for he shall save his people from their sins.", r:"Matthew 1:21", a:"Jesus", alt:[]},
+  {d:2, v:"Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name ___.", r:"Matthew 1:23", a:"Emmanuel", alt:["immanuel"]},
+  {d:2, v:"And laid him in a manger; because there was no room for them in the ___.", r:"Luke 2:7", a:"inn", alt:[]},
+  {d:2, v:"And there were in the same country ___ abiding in the field, keeping watch over their flock by night.", r:"Luke 2:8", a:"shepherds", alt:["shepherd"]},
+  {d:2, v:"They presented unto him gifts; gold, and frankincense, and ___.", r:"Matthew 2:11", a:"myrrh", alt:["mur","mer","mir","murr"]},
+  {d:2, v:"But thou, ___ Ephratah, though thou be little among the thousands of Judah.", r:"Micah 5:2", a:"Bethlehem", alt:[]},
+  {d:2, v:"For God so loved the ___, that he gave his only begotten Son.", r:"John 3:16", a:"world", alt:[]},
+  {d:2, v:"For unto us a child is born, unto us a ___ is given.", r:"Isaiah 9:6", a:"son", alt:["sun"]},
+  {d:3, v:"Wonderful, Counsellor, The mighty God, The everlasting Father, The Prince of ___.", r:"Isaiah 9:6", a:"Peace", alt:[]},
+  {d:3, v:"But Mary kept all these things, and pondered them in her ___.", r:"Luke 2:19", a:"heart", alt:[]},
+  {d:3, v:"For with God nothing shall be ___.", r:"Luke 1:37", a:"impossible", alt:[]},
+  {d:3, v:"And Jesus increased in wisdom and stature, and in favour with God and ___.", r:"Luke 2:52", a:"man", alt:["men"]},
+  {d:3, v:"And the Word was made ___, and dwelt among us.", r:"John 1:14", a:"flesh", alt:[]},
+  {d:3, v:"And the shepherds returned, glorifying and ___ God for all the things that they had heard and seen.", r:"Luke 2:20", a:"praising", alt:["praise"]},
+  {d:3, v:"When they saw the star, they rejoiced with exceeding great ___.", r:"Matthew 2:10", a:"joy", alt:[]}
+];
+
+// Put It in Order: s = the steps in the RIGHT order (shuffled at play time)
+export const ORDER_SETS = [
+  {d:1, t:"Christmas cookies", s:["Mix the dough","Cut out the shapes","Bake the cookies","Decorate with icing"]},
+  {d:1, t:"Build a snowman", s:["Roll a big snowball","Stack a smaller one on top","Add the head","Give it a carrot nose"]},
+  {d:1, t:"The Christmas tree", s:["Pick out a tree","Put on the lights","Hang the ornaments","Put the star on top"]},
+  {d:2, t:"Before Jesus was born", s:["Angel visits Mary","Mary visits Elizabeth","Trip to Bethlehem","Jesus is born"]},
+  {d:2, t:"The shepherds", s:["Jesus is born","Angels appear to shepherds","Shepherds find the baby","Shepherds tell everyone"]},
+  {d:2, t:"Bethlehem", s:["Caesar orders a census","Mary and Joseph travel","No room at the inn","Baby laid in a manger"]},
+  {d:2, t:"The wise men", s:["Wise men see the star","They visit King Herod","Star stops over the house","They give their gifts"]},
+  {d:3, t:"Safe from Herod", s:["Wise men give gifts","Angel warns Joseph","Family escapes to Egypt","Family settles in Nazareth"]},
+  {d:3, t:"John the Baptist", s:["Angel visits Zechariah","Zechariah can't speak","Baby John is born","Zechariah speaks again"]},
+  {d:3, t:"In the temple", s:["Jesus is born","Jesus is named","Simeon holds baby Jesus","Anna gives thanks"]},
+  {d:3, t:"Advent candles", s:["Hope","Peace","Joy","Love"]},
+  {d:3, t:"God's promise", s:["Isaiah's prophecy","Angel visits Mary","Jesus is born","Wise men arrive"]}
+];
+
+// Odd One Out: o = index of the one that doesn't belong; n = why
+export const ODD_ONE_OUT = [
+  {d:1, i:["Gold","Frankincense","Myrrh","Silver"], o:3, n:"Silver wasn't one of the wise men's gifts."},
+  {d:1, i:["Dasher","Comet","Rudolph","Gabriel"], o:3, n:"Gabriel is an angel, not one of Santa's reindeer!"},
+  {d:1, i:["Bethlehem","Nazareth","Jerusalem","North Pole"], o:3, n:"The North Pole isn't a town in the Bible."},
+  {d:1, i:["Sheep","Camel","Donkey","Penguin"], o:3, n:"No penguins in Bethlehem!"},
+  {d:1, i:["Candy cane","Gingerbread","Eggnog","Hot dog"], o:3, n:"A hot dog isn't a Christmas treat."},
+  {d:1, i:["Wreath","Mistletoe","Holly","Cactus"], o:3, n:"Cactus isn't a Christmas green."},
+  {d:2, i:["Shepherds","Wise men","Simeon","Pharaoh"], o:3, n:"Pharaoh is in the story of Moses, not the Christmas story."},
+  {d:2, i:["Matthew","Mark","Luke","Moses"], o:3, n:"Moses didn't write a Gospel."},
+  {d:2, i:["Manger","Stable","Inn","Palace"], o:3, n:"Jesus, the King of Kings, wasn't born in a palace."},
+  {d:2, i:["Silent Night","Joy to the World","O Holy Night","Jingle Bells"], o:3, n:"Jingle Bells isn't about Jesus' birth."},
+  {d:2, i:["Angel","Shepherd","Wise man","Elf"], o:3, n:"Elves aren't in the Bible's Christmas story."},
+  {d:2, i:["Frosty","Rudolph","Santa","Noah"], o:3, n:"Noah is from the flood story, not a Christmas character."},
+  {d:3, i:["Isaiah","Micah","Jeremiah","Herod"], o:3, n:"Herod was a king, not a prophet."},
+  {d:3, i:["Hope","Peace","Joy","Fear"], o:3, n:"The Advent candles stand for hope, peace, joy and love. The angels said 'Fear not!'"},
+  {d:3, i:["Zechariah","Elizabeth","John","Goliath"], o:3, n:"Goliath fought David long before the Christmas story."},
+  {d:3, i:["Advent","Christmas","Epiphany","Halloween"], o:3, n:"Halloween isn't part of the Christmas season."}
+];
+
+// Zoom Reveal: a picture starts super close-up and zooms out. Uses the emoji art until photos are added
+// (assets/zoom/<id>.webp; fx/fy = where the close-up starts, in %)
+export const ZOOM_PICS = [
+  {d:1, id:"tree", emo:"🎄", a:"Christmas tree", alt:["tree","xmas tree"], fx:50, fy:30},
+  {d:1, id:"santa", emo:"🎅", a:"Santa", alt:["santa claus","father christmas","saint nick"], fx:40, fy:55},
+  {d:1, id:"snowman", emo:"⛄", a:"Snowman", alt:["snow man","frosty"], fx:55, fy:40},
+  {d:1, id:"present", emo:"🎁", a:"Present", alt:["gift","presents","gifts","box"], fx:50, fy:25},
+  {d:1, id:"bell", emo:"🔔", a:"Bell", alt:["bells","christmas bell","jingle bell"], fx:50, fy:80},
+  {d:1, id:"star", emo:"⭐", a:"Star", alt:["stars","christmas star"], fx:50, fy:20},
+  {d:2, id:"reindeer", emo:"🦌", a:"Reindeer", alt:["deer","rudolph","moose"], fx:35, fy:30},
+  {d:2, id:"candle", emo:"🕯️", a:"Candle", alt:["candles","candlelight"], fx:50, fy:20},
+  {d:2, id:"sheep", emo:"🐑", a:"Sheep", alt:["lamb","lambs"], fx:60, fy:45},
+  {d:2, id:"stocking", emo:"🧦", a:"Stocking", alt:["stockings","sock","socks"], fx:45, fy:70},
+  {d:2, id:"cookie", emo:"🍪", a:"Cookie", alt:["cookies","chocolate chip cookie"], fx:40, fy:40},
+  {d:2, id:"angel", emo:"👼", a:"Angel", alt:["angels","cherub","baby angel"], fx:30, fy:30},
+  {d:3, id:"camel", emo:"🐫", a:"Camel", alt:["camels"], fx:45, fy:35},
+  {d:3, id:"crown", emo:"👑", a:"Crown", alt:["kings crown","king"], fx:50, fy:65},
+  {d:3, id:"sleigh", emo:"🛷", a:"Sleigh", alt:["sled","sledge"], fx:30, fy:55},
+  {d:3, id:"snowflake", emo:"❄️", a:"Snowflake", alt:["snow","snowflakes"], fx:50, fy:50},
+  {d:3, id:"scarf", emo:"🧣", a:"Scarf", alt:["scarves"], fx:60, fy:60},
+  {d:3, id:"cocoa", emo:"☕", a:"Hot cocoa", alt:["cocoa","hot chocolate","coffee","mug","cup"], fx:40, fy:30}
+];
+
 export const shuffle = items => {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i--) {

@@ -145,3 +145,15 @@ input:focus{border-color:var(--gold)}
 /* ---------- Emoji Pictionary clue on the phone ---------- */
 .ans-q.emoji{font:400 46px/1.2 "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;letter-spacing:.08em;text-align:center}
 .h-q.emoji{font-size:34px;text-align:center}
+/* ---------- Put It in Order ---------- */
+.ord-list{display:flex;flex-direction:column;gap:10px;margin:6px 0;padding:0;list-style:none}
+.ord-btn{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:8px 14px;border-radius:16px;text-align:left;font:800 19px/1.2 Inter;color:#fff;
+  background:linear-gradient(180deg,#1d3a7a,#0c1f4a);border:2px solid #f5c45166;box-shadow:0 6px 0 #04102a}
+.ord-btn em{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;font:900 22px Oswald;font-style:normal;color:#3d2400;background:#ffffff22}
+.ord-btn.on{border-color:var(--gold);background:linear-gradient(180deg,#2c55a8,#14336f)}
+.ord-btn.on em{background:radial-gradient(circle at 35% 30%,#fffbe0,#f7cf5a 45%,#b07818)}
+.ord-btn:disabled:not(.on){opacity:.5}
+.ord-row{display:flex;gap:10px;margin-top:6px}
+.ord-row .send-btn{flex:1}
+.ord-undo{padding:0 20px;border-radius:14px;font-weight:800;background:#ffffff1c;border:2px solid #ffffff33;color:#fff}
+.ord-undo:disabled{opacity:.4}

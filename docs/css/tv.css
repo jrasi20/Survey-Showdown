@@ -736,3 +736,96 @@ body.portrait-phone:not([data-screen="cover"]) #rotate-hint{display:flex}
   background:linear-gradient(180deg,#14336f,#071634) padding-box,var(--metal) border-box;border:5px solid transparent;color:#fff;box-shadow:0 14px 40px #000c;animation:saidIn .5s cubic-bezier(.2,1.5,.4,1) both}
 .emoji .lower-third{top:718px}
 .rc-coin.emo-coin span{font:400 140px/1 "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;text-shadow:none}
+
+/* ---------- v16: 10-game menu ---------- */
+.home .home-logo{width:640px}
+.home .home-btns{gap:18px;margin-top:0}
+.home .mega{width:900px;height:124px}
+.home .mega-ico{width:86px;height:86px}.home .mega-ico .ico{width:50px;height:50px}
+.home .mega-txt b{font-size:44px}
+.game-grid{display:grid;grid-template-columns:repeat(5,250px);gap:14px 16px}
+.game-tile{display:flex;align-items:center;gap:10px;height:82px;padding:0 16px;border-radius:20px;text-align:left;
+  background:linear-gradient(180deg,#183a7e,#0a1d47) padding-box,linear-gradient(180deg,#f5c451,#7a5212) border-box;border:3px solid transparent;
+  box-shadow:0 10px 24px #000a,inset 0 1px 0 #ffffff33;transition:transform .15s}
+.game-tile:hover{transform:translateY(-4px) scale(1.02)}
+.game-tile:active{transform:scale(.97)}
+.game-tile .ico{width:36px;height:36px;color:var(--gold);flex:none}
+.game-tile b{font:800 21px/1.1 Cinzel,serif;color:var(--cream)}
+.enter .game-tile{animation:rise .7s calc(var(--i)*.05s + .35s) cubic-bezier(.2,1.2,.3,1) both}
+
+/* ---------- Who Am I? ---------- */
+.who-clues{position:absolute;top:76px;left:120px;right:120px;display:flex;flex-direction:column;gap:12px;margin:0;padding:0;list-style:none}
+.who-clues li{display:flex;align-items:center;gap:18px;height:50px;padding:0 20px;border-radius:14px;font:800 28px Inter;color:#f5c45166;background:#ffffff08;border:2px dashed #f5c45144}
+.who-clues li.on{color:#fff;background:linear-gradient(90deg,#24489a,#13306b);border:2px solid #f5c451aa}
+.who-clues li.pop{animation:clueIn .6s cubic-bezier(.2,1.4,.4,1) both}
+.who-clues em{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;font:900 22px Oswald;font-style:normal;color:#3d2400;background:radial-gradient(circle at 35% 30%,#fffbe0,#f7cf5a 45%,#b07818)}
+@keyframes clueIn{0%{transform:translateX(-60px);opacity:0}100%{transform:none;opacity:1}}
+.k-who .emoji-tiles{top:330px}
+
+/* ---------- Finish the Verse ---------- */
+.verse-card{position:absolute;top:74px;left:90px;right:90px;margin:0;padding:24px 40px 20px;border-radius:22px;text-align:center;font:700 34px/1.4 Cinzel,serif;color:#3a2408;
+  background:linear-gradient(180deg,#fffaf0,#f3e2b6);box-shadow:0 16px 40px #000a,inset 0 0 40px #c9a85a55}
+.verse-card cite{display:block;margin-top:10px;font:800 20px Inter;font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:#a3172a}
+.vblank{display:inline-block;width:170px;height:.9em;margin:0 6px;vertical-align:-.1em;border-bottom:5px solid #a3172a;animation:blink 1s ease-in-out infinite alternate}
+.verse-card mark{padding:0 8px;border-radius:8px;background:#f5c451;color:#7a1a0e;animation:popIn .5s both}
+.k-verse .emoji-tiles{top:336px}
+
+/* ---------- Zoom Reveal ---------- */
+.zoom-frame{position:absolute;top:70px;left:50%;width:420px;height:240px;margin-left:-210px;border-radius:20px;overflow:hidden;
+  background:radial-gradient(circle,#fffdf4,#e9dcb8);border:5px solid #f5c451;box-shadow:0 16px 40px #000c}
+.zoom-pic{position:absolute;inset:0;display:grid;place-items:center;transition:transform 1.1s cubic-bezier(.3,.7,.2,1)}
+.zoom-pic span{font:200px/1 "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}
+.zoom-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.zoom-pic img + span{display:none}
+.zoom-meter{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+.zoom-meter i{width:16px;height:16px;border-radius:50%;background:#0006;border:2px solid #fff}
+.zoom-meter i.on{background:var(--gold)}
+.k-zoom .emoji-tiles{top:330px}
+
+/* ---------- Fact or Fiction / Odd One Out ---------- */
+.quiz .ac-card h2{font-size:46px}
+.ac-choices.ff{grid-template-columns:1fr 1fr}
+.ac-choices.ff .ac-choice{height:150px;justify-content:center;font:900 56px Cinzel,serif}
+.ac-choice.fac b{background:radial-gradient(circle at 35% 30%,#d6ffe9,#3df0a6 45%,#0b7a4c);color:#053d27}
+.ac-choice.fic b{background:radial-gradient(circle at 35% 30%,#ffd0d5,#ff5b6a 45%,#7a0f1c);color:#fff}
+.ac-choice{position:relative}
+.ac-choice .tp{position:absolute;top:-14px;right:16px;padding:2px 12px;border-radius:99px;font:800 18px Inter;font-style:normal;color:#fff}
+.ac-choice .tp.t1{right:auto;left:16px}
+.tp.t0{background:#c41f32}.tp.t1{background:#10875a}
+.q-gain{display:flex;gap:12px;padding-right:8px}
+.q-gain span{padding:6px 18px;border-radius:14px;font:900 36px Oswald;color:#fff}
+.q-gain .t0{background:linear-gradient(180deg,#e2384c,#7a0f1c)}.q-gain .t1{background:linear-gradient(180deg,#1fb878,#0b4d31)}
+.dbtn.on{outline:3px solid #fff}
+
+/* ---------- Put It in Order ---------- */
+.order-stage{position:absolute;top:170px;left:110px;right:110px;height:530px;border-radius:34px;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 40%,#173f86,#06122e 72%) padding-box,var(--metal) border-box;border:7px solid transparent;box-shadow:0 30px 70px #000c}
+.order-list{position:absolute;top:80px;left:140px;right:140px;display:flex;flex-direction:column;gap:14px;margin:0;padding:0;list-style:none}
+.oi{display:flex;align-items:center;gap:20px;height:74px;padding:0 24px;border-radius:18px;font:800 34px Inter;color:#fff;
+  background:linear-gradient(90deg,#24489a,#13306b);border:3px solid #f5c45188;box-shadow:0 8px 20px #0008}
+.oi em{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:50%;font:900 30px Oswald;font-style:normal;color:#3d2400;background:radial-gradient(circle at 35% 30%,#fffbe0,#f7cf5a 45%,#b07818)}
+.oi span{flex:1}
+.enter .oi,.oi.right{animation:clueIn .6s calc(var(--d)*.18s) cubic-bezier(.2,1.4,.4,1) both}
+.oi.right{background:linear-gradient(90deg,#14714a,#0a3f2a);border-color:#9effc9}
+.oi .ok{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;font:900 26px Inter;color:#fff}
+.oi .ok.t0{background:#c41f32}.oi .ok.t1{background:#10875a}
+.oi .ok.no{opacity:.35;filter:grayscale(1)}
+.order-locks{position:absolute;left:0;right:0;bottom:24px;display:flex;justify-content:center;gap:24px}
+.lock{padding:8px 22px;border-radius:99px;font:800 24px Inter;color:#c9d4e8;background:#ffffff10;border:2px dashed #ffffff33}
+.lock.on.t0{color:#fff;background:#c41f32;border:2px solid #ffd0d5;animation:popIn .4s both}
+.lock.on.t1{color:#fff;background:#10875a;border:2px solid #d6ffe9;animation:popIn .4s both}
+.order .lower-third{top:718px}
+/* v16 spacing: clue areas sit clear of the level pill */
+.who-clues{top:84px}
+.verse-card{top:88px}
+.zoom-frame{top:84px;width:560px;height:236px;margin-left:-280px}
+.k-who .emoji-tiles,.k-verse .emoji-tiles,.k-zoom .emoji-tiles{top:346px}
+
+/* ---------- v16: long Fast Money answers stay inside their own box ---------- */
+.fm-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.fm-board.tops .fm-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}
+.fm-cell{min-width:0}
+.fm-cell span{flex:1;min-width:0;padding-right:10px}
+.fm-cell .said{display:block;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm-cell .said.long{white-space:normal;font-size:24px;line-height:1.05;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.fm-cell b{flex:none}

@@ -1,5 +1,5 @@
 // Phone controller: a player's team buzzer, or the host's secret answer remote.
-import { Client } from "./net.js?v=15";
+import { Client } from "./net.js?v=16";
 
 const $ = s => document.querySelector(s);
 const app = $("#app");
@@ -89,7 +89,8 @@ function renderPlayer() {
   renderedQ = s.q;
   app.className = `screen player ${team === 0 ? "t0" : team === 1 ? "t1" : ""} tone-${s.tone || "idle"}`;
   if (s.answer) return renderAnswer(s, teams, typed, hadFocus);
-  if (s.mode === "arcade" && s.choices) return renderChoices(s, teams);
+  if (s.order) return renderOrder(s, teams);
+  if (s.choices) return renderChoices(s, teams);
   if (s.pp) {
     app.innerHTML = `<header class="p-top"><div class="me"><small>${esc(teams[s.team] || "")}</small><b>${esc(s.name || "")}</b></div></header>
       <p class="status">${esc(s.status)}</p>${s.q ? `<div class="ans-q small-q">${esc(s.q)}</div>` : ""}
@@ -165,6 +166,26 @@ function toggleMic() {
   try { recog.start(); } catch { listening = false; render(); }
 }
 
+/* ---------- Put It in Order: tap the steps 1-2-3-4, then lock in ---------- */
+let orderSel = [], orderRid = "";
+function renderOrder(s, teams) {
+  const o = s.order;
+  if (o.rid !== orderRid) { orderRid = o.rid; orderSel = []; }
+  const open = o.stage === "open" && !o.locked;
+  app.innerHTML = `
+    <header class="p-top"><div class="me"><small>${esc(teams[s.team] || "")}</small><b>${esc(s.name || "")}</b></div>
+      <div class="mini-score"><span class="s0">${s.scores?.[0] ?? 0}</span><span class="s1">${s.scores?.[1] ?? 0}</span></div></header>
+    <p class="status">${esc(s.status)}</p>
+    <div class="ans-q small-q">${esc(o.title)}</div>
+    ${o.right ? `<ol class="ord-list">${o.right.map((t, i) => `<li class="ord-btn on"><em>${i + 1}</em><span>${esc(t)}</span></li>`).join("")}</ol>`
+      : `<div class="ord-list">${o.items.map((t, i) => { const n = orderSel.indexOf(i); return `<button class="ord-btn ${n >= 0 ? "on" : ""}" data-i="${i}" ${!open || n >= 0 ? "disabled" : ""}><em>${n >= 0 ? n + 1 : ""}</em><span>${esc(t)}</span></button>`; }).join("")}</div>
+      ${open ? `<div class="ord-row"><button class="ord-undo" id="oUndo" ${orderSel.length ? "" : "disabled"}>Undo</button><button class="send-btn" id="oLock" ${orderSel.length === 4 ? "" : "disabled"}>Lock in ▶</button></div>` : ""}`}
+    <footer class="p-foot">${linkLine()}</footer>`;
+  app.querySelectorAll(".ord-btn[data-i]").forEach(b => b.onclick = () => { if (b.disabled || orderSel.length >= 4) return; unlock(); vib(25); orderSel.push(+b.dataset.i); render(); });
+  $("#oUndo")?.addEventListener("click", () => { orderSel.pop(); vib(15); render(); });
+  $("#oLock")?.addEventListener("click", () => { if (orderSel.length !== 4) return; unlock(); vib([40, 30, 80]); client.send({ t: "order", v: orderSel }); });
+}
+
 /* ---------- Bible Challenge: tap an option ---------- */
 function renderChoices(s, teams) {
   const locked = s.choices.every(c => c.state === "locked");
@@ -173,7 +194,7 @@ function renderChoices(s, teams) {
       <div class="mini-score"><span class="s0">${s.scores?.[0] ?? 0}</span><span class="s1">${s.scores?.[1] ?? 0}</span></div></header>
     <p class="status">${esc(s.status)}</p>
     <div class="ans-q">${esc(s.q || "")}</div>
-    <div class="choice-list">${s.choices.map((c, i) => `<button class="opt ${c.state}" data-i="${i}" ${c.state ? "disabled" : ""}><em>${"ABCD"[i]}</em><span>${esc(c.t)}</span></button>`).join("")}</div>
+    <div class="choice-list">${s.choices.map((c, i) => `<button class="opt ${c.state}" data-i="${i}" ${c.state ? "disabled" : ""}><em>${s.mode === "quiz" && s.choices.length === 2 ? (i ? "✕" : "✓") : "ABCD"[i]}</em><span>${esc(c.t)}</span></button>`).join("")}</div>
     <footer class="p-foot">${locked ? `<p class="muted small">Only the answering team can pick</p>` : ""}${linkLine()}</footer>`;
   app.querySelectorAll(".opt[data-i]").forEach(b => b.onclick = () => { if (b.disabled) return; unlock(); vib(40); client.send({ t: "pick", i: +b.dataset.i }); app.querySelectorAll(".opt").forEach(x => x.disabled = true); b.classList.add("chosen"); });
 }
@@ -220,7 +241,7 @@ function renderHost() {
       <div class="h-answers">${s.answers.map((a, i) => `<button class="h-ans ${a.r ? "done" : ""}" data-a="reveal" data-v="${i}" ${a.r || !s.canReveal || s.pending ? "disabled" : ""} title="${s.stage === "roundEnd" ? "Reveal on TV (no points)" : "Award this answer"}"><em>${i + 1}</em><span>${esc(a.t)}</span><b>${a.p}</b></button>`).join("")}</div>
       ${s.stage === "roundEnd" ? `<p class="muted small">Tap answers to reveal them on the TV</p>` : ""}
       ${s.canReveal && s.stage !== "roundEnd" ? `<button class="h-strike" data-a="strike" ${s.pending ? "disabled" : ""}>✕ NOT ON THE BOARD</button><p class="muted small">${"✕".repeat(s.strikes)}${"·".repeat(Math.max(0, 3 - s.strikes))} strikes</p>` : ""}`;
-  } else if (s.screen === "fast" || s.screen === "arcade" || s.screen === "carol" || s.screen === "emoji") {
+  } else if (s.screen === "fast" || s.screen === "arcade" || s.screen === "carol" || s.screen === "emoji" || s.screen === "quiz" || s.screen === "order") {
     body = `<p class="h-prompt">${esc(s.prompt || "")}</p>${s.total !== undefined ? `<div class="h-score"><span class="bank">Total <b>${s.total}</b> / 200</span></div>` : ""}
       ${s.screen === "emoji" && s.q ? `<div class="h-q emoji">${esc(s.q)}</div>` : ""}
       ${s.fmAnswers ? `<div class="h-q">Survey answers (only you can see these):<br>${s.fmAnswers.map(esc).join(" · ")}</div>` : ""}`;

@@ -1,11 +1,11 @@
 // Christmas Bible Survey Showdown: TV / HOST SCREEN
 // The TV is a 1600x900 broadcast stage scaled to fit. Phones join by QR:
 // players get team buzzers, the host gets a private answer remote.
-import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, EMOJI_PUZZLES, shuffle } from "./data.js?v=15";
-import { audio } from "./audio.js?v=15";
-import { startSnow, confetti, confettiRain, countUp } from "./fx.js?v=15";
-import { Room, joinUrl } from "./net.js?v=15";
-import { matchAnswer, answerScore, coverage } from "./match.js?v=15";
+import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, EMOJI_PUZZLES, FACT_FICTION, WHO_AM_I, VERSES, ORDER_SETS, ODD_ONE_OUT, ZOOM_PICS, shuffle } from "./data.js?v=16";
+import { audio } from "./audio.js?v=16";
+import { startSnow, confetti, confettiRain, countUp } from "./fx.js?v=16";
+import { Room, joinUrl } from "./net.js?v=16";
+import { matchAnswer, answerScore, coverage } from "./match.js?v=16";
 
 /* ================= state ================= */
 const store = {
@@ -52,6 +52,12 @@ const I = {
   crown: '<svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path class="ln" d="M6 6l12 12M18 6L6 18"/></svg>',
   smile: '<svg viewBox="0 0 24 24"><circle class="ln" cx="12" cy="12" r="9.5"/><circle cx="8.7" cy="9.6" r="1.5"/><circle cx="15.3" cy="9.6" r="1.5"/><path class="ln" d="M7.6 14.2a5 5 0 0 0 8.8 0"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle class="ln" cx="10.5" cy="10.5" r="6.5"/><path class="ln" d="M15.5 15.5l5 5"/></svg>',
+  ask: '<svg viewBox="0 0 24 24"><circle class="ln" cx="12" cy="12" r="9.5"/><path class="ln" d="M9.3 9.3a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2.9-1.2 1.8v.6"/><circle cx="12" cy="17.3" r="1.3"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><circle class="ln" cx="12" cy="12" r="9.5"/><path class="ln" d="M7.5 12.5l3 3 6-6.5"/></svg>',
+  list: '<svg viewBox="0 0 24 24"><path class="ln" d="M10 6h10M10 12h10M10 18h10"/><circle cx="5" cy="6" r="1.7"/><circle cx="5" cy="12" r="1.7"/><circle cx="5" cy="18" r="1.7"/></svg>',
+  odd: '<svg viewBox="0 0 24 24"><circle cx="6.5" cy="7" r="3.5"/><circle cx="17.5" cy="7" r="3.5"/><circle cx="6.5" cy="17.5" r="3.5"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></svg>',
+  scroll: '<svg viewBox="0 0 24 24"><path d="M6 3.5h11a2.5 2.5 0 0 1 2.5 2.5v13A2.5 2.5 0 0 1 17 21.5H8.5A2.5 2.5 0 0 1 6 19z"/><path class="ln" d="M9.5 8h7M9.5 12h7M9.5 16h4" style="stroke:#0b1a3a"/></svg>',
   music: '<svg viewBox="0 0 24 24"><path d="M9 17.5V6l11-2v11.5"/><circle cx="6.5" cy="17.5" r="2.8"/><circle cx="17.5" cy="15.5" r="2.8"/></svg>',
   mic: '<svg viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path class="ln" d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg>'
 };
@@ -64,6 +70,8 @@ function go(name, arg, { push = true } = {}) {
   resetClock();
   if (screen === "carol" && name !== "carol") { C?.clip?.stop(); clearInterval(C?._tick); }
   if (screen === "emoji" && name !== "emoji") clearInterval(E?._iv);
+  if (screen === "quiz" && name !== "quiz") clearInterval(Q?._iv);
+  if (screen === "order" && name !== "order") clearInterval(O?._iv);
   freshScene = true;
   screen = name;
   document.body.dataset.screen = name;
@@ -225,6 +233,8 @@ function onPhone(m, pid) {
     if (m.t === "buzz" && me && me.team !== null) return carolBuzz(me.team, pid);
     if (m.t === "answer" && me && C.stage === "answer" && C.buzz === me.team && (!C.buzzPid || C.buzzPid === pid)) return carolGuess(String(m.text || "").slice(0, 60), (m.alts || []).slice(0, 4).map(String));
   }
+  if (m.t === "pick" && screen === "quiz" && Q) return quizPick(pid, +m.i);
+  if (m.t === "order" && screen === "order" && O) { const me = roster.find(p => p.pid === pid); if (me && (me.team === 0 || me.team === 1)) orderSubmit(me.team, (m.v || []).map(Number), me); return; }
   if (m.t === "buzz" && screen === "survey" && G?.stage === "faceoff") {
     const me = roster.find(p => p.pid === pid);
     if (!me || me.team === null) return;
@@ -290,24 +300,23 @@ screens.home = {
           <span class="mega-txt"><b>Play the Showdown</b><small>Two teams · buzzers · strikes · steals</small></span>
           <span class="mega-go">${icon("play")}</span>
         </button>
-        <div class="mini-row">
-          <button class="mini-btn" data-act="lobby" data-v="fast">${icon("bolt")}<b>Fast Money</b></button>
-          <button class="mini-btn" data-act="lobby" data-v="arcade">${icon("book")}<b>Bible Challenge</b></button>
-          <button class="mini-btn" data-act="lobby" data-v="carol">${icon("music")}<b>Name That Carol</b></button>
-          <button class="mini-btn" data-act="lobby" data-v="emoji">${icon("smile")}<b>Emoji Pictionary</b></button>
-          <button class="mini-btn" data-act="how">${icon("info")}<b>How to Play</b></button>
-        </div>
+        <div class="game-grid">${GAMES.map(([k, ic, name], i) => `<button class="game-tile" data-act="lobby" data-v="${k}" style="--i:${i}">${icon(ic)}<b>${name}</b></button>`).join("")}</div>
       </div>
       ${cornerTools()}
       <img class="brand-corner" src="assets/brand-logo.webp" alt="Bible Explorer Kids">
     </div>`;
   }
 };
+/* every menu game: [id, icon, name] */
+const GAMES = [["fast", "bolt", "Fast Money"], ["arcade", "book", "Bible Challenge"], ["carol", "music", "Name That Carol"], ["emoji", "smile", "Emoji Pictionary"], ["zoom", "search", "Zoom Reveal"],
+  ["fact", "check", "Fact or Fiction"], ["who", "ask", "Who Am I?"], ["verse", "scroll", "Finish the Verse"], ["order", "list", "Put It in Order"], ["odd", "odd", "Odd One Out"]];
+const gameName = k => k === "survey" ? "Survey Showdown" : GAMES.find(g => g[0] === k)?.[2] || "";
 const rays = () => `<div class="rays"></div><div class="bokeh"></div>`;
 const cornerTools = () => `<div class="corner-tools">
   <button class="tool ${S.settings.music ? "" : "off"}" data-act="toggleMusic" title="Music">${icon("sound")}<span>Music</span></button>
   <button class="tool ${S.settings.sfx ? "" : "off"}" data-act="toggleSfx" title="Sound effects">${icon(S.settings.sfx ? "sound" : "mute")}<span>Effects</span></button>
   <button class="tool" data-act="settings" title="Settings">${icon("gear")}<span>Settings</span></button>
+  ${screen === "home" ? `<button class="tool" data-act="how" title="How to play">${icon("info")}<span>How to play</span></button>` : ""}
 </div>`;
 actions.how = () => { audio.play("page"); go("how"); };
 
@@ -345,7 +354,7 @@ screens.lobby = {
     const ready = linkStatus === "ready" && room?.code;
     const url = ready ? joinUrl(room.code) : "";
     const hostUrl = ready ? joinUrl(room.code, room.key) : "";
-    const title = { survey: "Survey Showdown", fast: "Fast Money", arcade: "Bible Challenge", carol: "Name That Carol", emoji: "Emoji Pictionary" }[nextGame];
+    const title = gameName(nextGame);
     stage.innerHTML = `
     <div class="scene lobby">
       ${rays()}
@@ -385,7 +394,9 @@ actions.startGame = () => {
   S.teams.forEach((t, i) => { t.name = (t.name || "").trim() || (i ? "Nazareth" : "Bethlehem"); }); save();
   if (nextGame === "fast") return startFast();
   if (nextGame === "carol") return startCarol();
-  if (nextGame === "emoji") return startEmoji();
+  if (CLUE[nextGame]) return startEmoji(nextGame);
+  if (QUIZ[nextGame]) return startQuiz(nextGame);
+  if (nextGame === "order") return startOrder();
   if (nextGame === "arcade") return startArcade();
   startSurvey();
 };
@@ -490,6 +501,8 @@ function act(a, v) {
   if (screen === "arcade" && A) return arcadeAct(a, v);
   if (screen === "carol" && C) return carolAct(a, v);
   if (screen === "emoji" && E) return emojiAct(a, v);
+  if (screen === "quiz" && Q) return quizAct(a, v);
+  if (screen === "order" && O) return orderAct(a, v);
   if (screen === "results") { if (a === "again") return actions.again(); if (a === "fastFromResults") return actions.fastFromResults(); if (a === "menu") return go("home"); }
 }
 actions.act = (v) => { const [a, val] = v.split(":"); act(a, val); };
@@ -898,8 +911,8 @@ screens.fast = {
         const fixedFrom = F.fixed?.[`${p}.${qi}`];
         const was = fixedFrom !== undefined ? `<small class="was-line host">Changed by host (said “${esc(fixedFrom)}”)</small>`
           : p === 1 && F.topWas?.includes(qi) ? `<small class="was-line">Top answer: ${esc(q.a[0][0])} · ${q.a[0][1]}</small>` : "";
-        return `<div class="fm-cell ${ix >= 0 ? "hit" : "miss"} ${ix === 0 ? "top" : ""} ${was ? "has-was" : ""} flip"><span>${esc(said || "(pass)")}${was}</span><b>${ix >= 0 ? q.a[ix][1] : 0}</b></div>`;
-      }).join("")}${F.tops ? (qi < F.tops ? `<div class="fm-cell topans flip"><span>${esc(q.a[0][0])}</span><b>${q.a[0][1]}</b></div>` : `<div class="fm-cell blank"></div>`) : ""}</div>`).join("");
+        return `<div class="fm-cell ${ix >= 0 ? "hit" : "miss"} ${ix === 0 ? "top" : ""} ${was ? "has-was" : ""} flip"><span><i class="said ${String(said || "").length > 16 ? "long" : ""}">${esc(said || "(pass)")}</i>${was}</span><b>${ix >= 0 ? q.a[ix][1] : 0}</b></div>`;
+      }).join("")}${F.tops ? (qi < F.tops ? `<div class="fm-cell topans flip"><span><i class="said">${esc(q.a[0][0])}</i></span><b>${q.a[0][1]}</b></div>` : `<div class="fm-cell blank"></div>`) : ""}</div>`).join("");
     let center = "";
     if (ph === "intro") center = `<div class="fm-intro"><h1>FAST <span>MONEY</span></h1><p>Two players · five questions · type or say your answers · reach <b>200</b> together!</p>
       ${F.prev ? `<p class="fm-chase">${esc(tName(F.prev.team))} scored <b>${F.prev.total}</b>. ${esc(tName(F.team))}: reach 200 to win, or beat ${F.prev.total}!</p>`
@@ -1225,23 +1238,44 @@ screens.carol = {
 };
 
 /* =========================================================
-   EMOJI PICTIONARY: emoji clues pop up one by one; first team to buzz names it.
-   Points drop as more clues come out: 30 → 20 (all clues showing) → 10 (letter hint).
+   CLUE ROUNDS (buzz-in): Emoji Pictionary · Who Am I? · Finish the Verse · Zoom Reveal
+   Clues come out one by one; first team to buzz names it. 30 → 20 (all clues out) → 10 (letter hint).
    ========================================================= */
 let E = null;
-const EMOJI_SECS = 30, EMOJI_STEP = 4, EMOJI_HINT = 10, EMOJI_ANSWER = 10;
-function startEmoji() {
+const LEVEL_NAME = { 1: "Easy", 2: "Medium", 3: "Hard" };
+/* easy → hard: 3 easy, 3 medium, 2 hard; each level avoids recently seen ones */
+function leveled(bank, key, idOf, plan = [[1, 3], [2, 3], [3, 2]]) {
+  return plan.flatMap(([d, n]) => freshPick(bank.filter(x => x.d === d), `${key}-${d}`, n, idOf));
+}
+const CLUE = {
+  emoji: { title: "Emoji Pictionary", unit: "Puzzle", bank: EMOJI_PUZZLES, key: "emoji-recent", music: "theme", secs: 30, step: 4, hint: 10,
+           clues: p => p.e, tag: p => p.c, coin: p => p.e[0], ask: "What do these emojis spell? Buzz in!", q: (p, n) => p.e.slice(0, n).join(" ") },
+  who:   { title: "Who Am I?", unit: "Mystery", bank: WHO_AM_I, key: "who-recent", music: "game", secs: 36, step: 7, hint: 10,
+           clues: p => p.c, tag: () => "Christmas story", coin: () => "?", ask: "Who or what am I? Buzz in!", q: (p, n) => p.c.slice(0, n).join(" · ") },
+  verse: { title: "Finish the Verse", unit: "Verse", bank: VERSES, key: "verse-recent", music: "game", secs: 25, step: 0, fast: 12, hint: 10, solo: true,
+           clues: p => [p.v], tag: p => p.r, coin: () => "📖", ask: "What's the missing word? Buzz in!", q: p => p.v },
+  zoom:  { title: "Zoom Reveal", unit: "Picture", bank: ZOOM_PICS, key: "zoom-recent", music: "theme", secs: 30, step: 5, hint: 10,
+           clues: () => [1, 2, 3, 4], tag: () => "What's in the picture?", coin: () => "🔍", ask: "What is it? Buzz in!", q: () => "🔍 Look at the TV!" }
+};
+const ZOOM_SCALE = [9, 5.5, 3.2, 1.9, 1];         // close-up → full picture
+const CLUE_ANSWER = 10;
+const cfg = () => CLUE[E.kind];
+const emojiNow = () => E.deck[E.i];
+const clueCount = () => cfg().clues(emojiNow()).length;
+function startEmoji(kind = "emoji") {
   audio.play("gong"); keepAwake();
-  E = { deck: emojiDeck(), i: 0, scores: [0, 0], stage: "intro", locked: [], buzz: null, buzzPid: null,
-        shown: 0, left: EMOJI_SECS, hint: false, worth: 30, fresh: -1, result: null, said: null };
+  const c = CLUE[kind];
+  E = { kind, deck: leveled(c.bank, c.key, x => x.a + (x.r || "")), i: 0, scores: [0, 0], stage: "intro", locked: [], buzz: null, buzzPid: null,
+        shown: 0, left: c.secs, hint: false, worth: 30, fresh: -1, result: null, said: null };
   go("emoji");
   emojiRound();
 }
-const emojiNow = () => E.deck[E.i];
-/* easy → hard: 3 easy (one or two words), 3 medium, 2 hard; each level avoids recently seen puzzles */
-const EMOJI_LEVELS = [[1, 3], [2, 3], [3, 2]], LEVEL_NAME = { 1: "Easy", 2: "Medium", 3: "Hard" };
-function emojiDeck() { return EMOJI_LEVELS.flatMap(([d, n]) => freshPick(EMOJI_PUZZLES.filter(x => x.d === d), `emoji-recent-${d}`, n, x => x.a)); }
-const emojiWorth = () => E.hint ? 10 : E.shown < emojiNow().e.length ? 30 : 20;
+const emojiWorth = () => {
+  if (E.hint) return 10;
+  const c = cfg();
+  if (E.shown < clueCount()) return 30;
+  return c.fast && c.secs - E.left < c.fast ? 30 : 20;
+};
 /* the answer as letter tiles: blanks, first letters after the hint, the full answer at the reveal */
 function emojiTiles(text, mode) {
   return text.split(" ").map(w => `<span class="ew">${[...w].map((ch, i) => /[A-Za-z]/.test(ch)
@@ -1250,33 +1284,35 @@ function emojiTiles(text, mode) {
 }
 async function emojiRound() {
   clearInterval(E._iv);
-  Object.assign(E, { stage: "intro", locked: [], buzz: null, buzzPid: null, shown: 0, left: EMOJI_SECS, hint: false, worth: 30, fresh: -1, result: null, said: null });
+  const c = cfg(), p = emojiNow();
+  Object.assign(E, { stage: "intro", locked: [], buzz: null, buzzPid: null, shown: 0, left: c.secs, hint: false, worth: 30, fresh: -1, result: null, said: null });
   resetClock();
   freshScene = true; render();
-  audio.music("theme");
+  audio.music(c.music);
   audio.play("timpani"); strobe("sweep", 2000);
-  await card(`<div class="round-card"><div class="rc-kicker">Puzzle ${E.i + 1} of ${E.deck.length} · ${LEVEL_NAME[emojiNow().d]}</div>
-    <div class="rc-coin emo-coin"><span>${emojiNow().e[0]}</span></div><div class="rc-title">Emoji Pictionary!</div><div class="rc-sub">${esc(emojiNow().c)} · buzz in when you know it</div></div>`, "round", 2300);
+  await card(`<div class="round-card"><div class="rc-kicker">${c.unit} ${E.i + 1} of ${E.deck.length} · ${LEVEL_NAME[p.d]}</div>
+    <div class="rc-coin emo-coin"><span>${esc(c.coin(p))}</span></div><div class="rc-title">${esc(c.title)}!</div><div class="rc-sub">Buzz in as soon as you know it</div></div>`, "round", 2300);
   if (screen !== "emoji") return;
   E.stage = "solve"; E.shown = 1; E.fresh = 0;
   audio.play("pop");
   render(); emojiRun();
 }
-/* one tick a second while the team is solving: new clue every few seconds, a hint near the end */
+/* one tick a second while solving: next clue every few seconds, a letter hint near the end */
 function emojiRun() {
   clearInterval(E._iv);
-  const e = E;
-  showClock(e.left, EMOJI_SECS);
+  const e = E, c = cfg();
+  showClock(e.left, c.secs);
   e._iv = setInterval(() => {
     if (screen !== "emoji" || E !== e || e.stage !== "solve") return clearInterval(e._iv);
     e.left--;
-    const p = emojiNow(), gone = EMOJI_SECS - e.left;
+    const gone = c.secs - e.left;
     let changed = false;
-    if (e.shown < p.e.length && gone >= e.shown * EMOJI_STEP) { e.fresh = e.shown; e.shown++; audio.play("pop"); changed = true; }
-    if (!e.hint && e.left <= EMOJI_HINT) { e.hint = true; audio.play("magic", { vol: 0.6 }); changed = true; }
+    if (c.step && e.shown < clueCount() && gone >= e.shown * c.step) { e.fresh = e.shown; e.shown++; audio.play(e.kind === "zoom" ? "whoosh" : "pop", { vol: 0.7 }); changed = true; }
+    if (c.fast && gone === c.fast) changed = true;                       // "worth 30" → "worth 20" label
+    if (!e.hint && e.left <= c.hint) { e.hint = true; audio.play("magic", { vol: 0.6 }); changed = true; }
     if (e.left <= 5 && e.left > 0) audio.tick(e.left <= 3);
     if (e.left <= 0) { clearInterval(e._iv); audio.play("timeup"); return emojiReveal(false); }
-    if (changed) render(); else showClock(e.left, EMOJI_SECS);
+    if (changed) render(); else showClock(e.left, c.secs);
   }, 1000);
 }
 function emojiBuzz(t, pid = null) {
@@ -1288,13 +1324,13 @@ function emojiBuzz(t, pid = null) {
   const who = pid ? roster.find(p => p.pid === pid)?.name : null;
   card(`<div class="buzz-card t${t}"><div class="burst"></div><small>Buzzed in for ${E.worth}!</small><b>${esc(tName(t))}</b>${who ? `<em>${esc(who)}, what is it?</em>` : ""}</div>`, "buzz", 1400);
   render();
-  setTimer(EMOJI_ANSWER, () => emojiJudge(false), true);
+  setTimer(CLUE_ANSWER, () => emojiJudge(false), true);
 }
-/* right only if THIS puzzle is the best match among all puzzles */
+/* right = a strong match for THIS one, nothing else in the round's bank fits better, and the guess says most of it */
 function emojiGuess(text, alts = []) {
   if (E?.stage !== "answer" || !String(text).trim()) return;
-  const now = emojiNow(), mine = [now.a, 1, now.alt], others = EMOJI_PUZZLES.filter(x => x !== now).map(x => [x.a, 1, x.alt]);
-  // right = a strong match for THIS puzzle, no other puzzle fits better, and the guess says most of it (or one of its listed ways)
+  const c = cfg(), now = emojiNow(), mine = [now.a, 1, now.alt || []];
+  const others = c.solo ? [] : c.bank.filter(x => x !== now).map(x => [x.a, 1, x.alt || []]);
   const ok = [text, ...alts].some(t => { const sc = answerScore(t, mine); return sc >= 0.7 && coverage(t, mine) >= 0.6 && !others.some(o => answerScore(t, o) > sc); });
   E.said = text;
   emojiJudge(ok);
@@ -1319,7 +1355,7 @@ function emojiJudge(ok) {
 }
 function emojiReveal(won, t = null, pts = 0) {
   clearInterval(E._iv); resetClock();
-  E.stage = "reveal"; E.shown = emojiNow().e.length; E.fresh = -1; E.result = { won, t, pts };
+  E.stage = "reveal"; E.shown = clueCount(); E.fresh = -1; E.result = { won, t, pts };
   if (won) {
     sayCorrect();
     setTimeout(() => audio.play("applause", { vol: 0.6 }), 900); setTimeout(() => audio.play("cheer", { vol: 0.45 }), 1100);
@@ -1331,7 +1367,7 @@ function emojiNext() {
   if (E.stage !== "reveal") return;
   if (E.i === E.deck.length - 1) {
     const sc = E.scores, w = sc[0] === sc[1] ? null : sc[0] > sc[1] ? 0 : 1;
-    return go("results", { kind: "emoji", winner: w, scores: sc, title: w === null ? "It's a TIE!" : `${tName(w)} wins!`, sub: "Emoji Pictionary champions" });
+    return go("results", { kind: E.kind, winner: w, scores: sc, title: w === null ? "It's a TIE!" : `${tName(w)} wins!`, sub: `${cfg().title} champions` });
   }
   E.i++; audio.play("whoosh"); emojiRound();
 }
@@ -1347,26 +1383,39 @@ function emojiControls() {
   if (!E) return [];
   if (E.stage === "solve") return [{ a: "eBuzz", v: 0, label: `${tName(0)} buzzed`, kind: "t0" }, { a: "eBuzz", v: 1, label: `${tName(1)} buzzed`, kind: "t1" }, { a: "eReveal", label: "Reveal the answer", kind: "ghost" }];
   if (E.stage === "answer" && E.buzz !== null) return [{ a: "eRight", label: "✓ Correct", kind: "gold" }, { a: "eWrong", label: "✕ Wrong", kind: "x" }];
-  if (E.stage === "reveal") return [{ a: "eNext", label: E.i === E.deck.length - 1 ? "Final results ▶" : "Next puzzle ▶", kind: "gold", main: true }];
+  if (E.stage === "reveal") return [{ a: "eNext", label: E.i === E.deck.length - 1 ? "Final results ▶" : `Next ${cfg().unit.toLowerCase()} ▶`, kind: "gold", main: true }];
   return [];
 }
+/* the clue area, drawn differently for each round */
+function clueArea(p, st) {
+  const k = E.kind;
+  if (k === "emoji") return `<div class="emoji-row n${p.e.length}">${p.e.map((x, i) => i < E.shown ? `<span class="emo ${i === E.fresh ? "pop" : ""}">${x}</span>` : `<span class="emo wait">?</span>`).join("")}</div>`;
+  if (k === "who") return `<ol class="who-clues">${p.c.map((x, i) => `<li class="${i < E.shown ? "on" : ""} ${i === E.fresh ? "pop" : ""}"><em>${i + 1}</em><span>${i < E.shown ? esc(x) : "?"}</span></li>`).join("")}</ol>`;
+  if (k === "verse") {
+    const blank = st === "reveal" ? `<mark>${esc(p.a)}</mark>` : `<span class="vblank"></span>`;
+    return `<blockquote class="verse-card">${esc(p.v).replace("___", blank)}<cite>${esc(p.r)} · KJV</cite></blockquote>`;
+  }
+  const z = ZOOM_SCALE[st === "reveal" ? 4 : Math.max(0, E.shown - 1)];
+  return `<div class="zoom-frame"><div class="zoom-pic" style="transform:scale(${z});transform-origin:${p.fx}% ${p.fy}%">
+    <img src="assets/zoom/${p.id}.webp" alt="" onerror="this.remove()"><span>${p.emo}</span></div>
+    <div class="zoom-meter">${[0, 1, 2, 3].map(i => `<i class="${i < E.shown ? "on" : ""}"></i>`).join("")}</div></div>`;
+}
 screens.emoji = {
-  enter() { audio.music("theme"); },
+  enter() { audio.music(cfg().music); },
   render() {
-    const p = emojiNow(), st = E.stage, rem = remoteOn(), res = E.result;
-    const clues = p.e.map((x, i) => i < E.shown ? `<span class="emo ${i === E.fresh ? "pop" : ""}">${x}</span>` : `<span class="emo wait">?</span>`).join("");
+    const c = cfg(), p = emojiNow(), st = E.stage, rem = remoteOn(), res = E.result;
     const worth = st === "solve" ? emojiWorth() : E.worth;
-    stage.innerHTML = `<div class="scene emoji">
+    stage.innerHTML = `<div class="scene emoji k-${E.kind}">
       <div class="spot-l"></div><div class="spot-r"></div>
-      <header class="scorebar">${[0, 1].map(t => `<div class="pod t${t} ${E.buzz === t ? "lit" : ""} ${E.locked.includes(t) && st !== "reveal" ? "out" : ""}"><div class="pod-name">${esc(tName(t))}</div><div class="pod-score"><span>${E.scores[t]}</span></div></div>`).join(`<div class="bank-pod"><small>Puzzle</small><b>${E.i + 1}</b><em>of ${E.deck.length}</em></div>`)}</header>
+      <header class="scorebar">${[0, 1].map(t => `<div class="pod t${t} ${E.buzz === t ? "lit" : ""} ${E.locked.includes(t) && st !== "reveal" ? "out" : ""}"><div class="pod-name">${esc(tName(t))}</div><div class="pod-score"><span>${E.scores[t]}</span></div></div>`).join(`<div class="bank-pod"><small>${c.unit}</small><b>${E.i + 1}</b><em>of ${E.deck.length}</em></div>`)}</header>
       <section class="emoji-stage ${st}">
-        <div class="emoji-cat">${LEVEL_NAME[p.d]} · ${esc(p.c)}</div>
-        <div class="emoji-row n${p.e.length}">${clues}</div>
+        <div class="emoji-cat">${LEVEL_NAME[p.d]} · ${esc(c.tag(p))}</div>
+        ${clueArea(p, st)}
         <div class="emoji-tiles ${st === "reveal" ? "all" : E.hint ? "hint" : ""}">${emojiTiles(p.a, st === "reveal" ? "all" : E.hint ? "hint" : "")}</div>
         ${st === "reveal" ? `<div class="emoji-result">${res?.won ? `<b>${esc(tName(res.t))} +${res.pts}</b>` : "<b>Nobody got it!</b>"}</div>`
-          : `<div class="emoji-hint">${st === "answer" ? `<b>${esc(tName(E.buzz ?? 0))}</b>, what is it?` : st === "solve" ? "What do these emojis spell? Buzz in!" : "Get ready…"}</div>`}
+          : `<div class="emoji-hint">${st === "answer" ? `<b>${esc(tName(E.buzz ?? 0))}</b>, what is it?` : st === "solve" ? esc(c.ask) : "Get ready…"}</div>`}
       </section>
-      <footer class="lower-third"><div class="lt-left"><span class="lt-tag">${st === "answer" ? "ANSWER" : st === "reveal" ? "REVEAL" : "SOLVE"}</span><p>${st === "solve" ? `Buzz now for <b>${worth} points</b>${worth === 30 ? " · more clues coming" : worth === 20 ? " · hint coming" : " · last chance!"}` : st === "answer" ? `Type or say it · worth <b>${worth}</b>` : st === "reveal" ? (res?.won ? "Correct!" : "Here's the answer") : ""}</p></div>
+      <footer class="lower-third"><div class="lt-left"><span class="lt-tag">${st === "answer" ? "ANSWER" : st === "reveal" ? "REVEAL" : "SOLVE"}</span><p>${st === "solve" ? `Buzz now for <b>${worth} points</b>${worth === 30 ? (E.shown < clueCount() ? " · more clues coming" : " · going down soon") : worth === 20 ? " · hint coming" : " · last chance!"}` : st === "answer" ? `Type or say it · worth <b>${worth}</b>` : st === "reveal" ? (res?.won ? "Correct!" : "Here's the answer") : ""}</p></div>
         <div class="lt-right"><div id="clockSlot">${timerHTML()}</div></div></footer>
       <div class="host-dock wide">
         ${st === "answer" ? `<form class="tv-answer" data-form="tvAnswer" autocomplete="off"><input id="tvAnswer" placeholder="Type the answer…" maxlength="60" spellcheck="false" enterkeyhint="go">
@@ -1380,6 +1429,242 @@ screens.emoji = {
 };
 /* "Correct answer!" voice (falls back to "Great answer" until that file is added) */
 function sayCorrect() { if (!audio.voice("vo-correct")) audio.voice("vo-great"); }
+
+/* =========================================================
+   EVERYONE ANSWERS: Fact or Fiction · Odd One Out
+   Every phone taps an answer at once. Right + fast = more points; a team scores its players' average.
+   No phones? The host taps each team's answer.
+   ========================================================= */
+let Q = null;
+const QUIZ = {
+  fact: { title: "Fact or Fiction", unit: "Statement", secs: 10, music: "game",
+          deck: () => freshPick(FACT_FICTION, "ff-recent", 10, x => x.q).map(x => ({ q: x.q, choices: ["Fact", "Fiction"], answer: x.f ? 0 : 1, note: x.n })) },
+  odd:  { title: "Odd One Out", unit: "Round", secs: 15, music: "game",
+          deck: () => leveled(ODD_ONE_OUT, "odd-recent", x => x.i.join()).map(x => { const o = shuffle([0, 1, 2, 3]); return { q: "Which one doesn't belong?", choices: o.map(i => x.i[i]), answer: o.indexOf(x.o), note: x.n, d: x.d }; }) }
+};
+const qcfg = () => QUIZ[Q.kind];
+const qNow = () => Q.deck[Q.i];
+const quizPlayers = () => roster.filter(p => p.team === 0 || p.team === 1);
+function startQuiz(kind) {
+  audio.play("gong"); keepAwake();
+  Q = { kind, deck: QUIZ[kind].deck(), i: 0, scores: [0, 0], stage: "intro", picks: {}, teamPick: [null, null], left: 0, total: {}, last: null };
+  go("quiz");
+  quizRound();
+}
+async function quizRound() {
+  clearInterval(Q._iv);
+  Object.assign(Q, { stage: "intro", picks: {}, teamPick: [null, null], last: null, left: qcfg().secs });
+  resetClock(); freshScene = true; render();
+  audio.music(qcfg().music);
+  audio.play("whoosh");
+  await card(`<div class="round-card"><div class="rc-kicker">${qcfg().unit} ${Q.i + 1} of ${Q.deck.length}${qNow().d ? ` · ${LEVEL_NAME[qNow().d]}` : ""}</div>
+    <div class="rc-coin emo-coin"><span>${Q.kind === "fact" ? "✔" : "🧩"}</span></div><div class="rc-title">${esc(qcfg().title)}!</div><div class="rc-sub">Everyone answers on their phone</div></div>`, "round", 1800);
+  if (screen !== "quiz") return;
+  Q.stage = "open"; Q.t0 = Date.now(); render();
+  const q = Q;
+  showClock(q.left, qcfg().secs);
+  q._iv = setInterval(() => {
+    if (screen !== "quiz" || Q !== q || q.stage !== "open") return clearInterval(q._iv);
+    q.left--;
+    if (q.left <= 3 && q.left > 0) audio.tick(true);
+    if (q.left <= 0) { audio.play("timeup"); return quizReveal(); }
+    showClock(q.left, qcfg().secs);
+  }, 1000);
+}
+function quizPick(pid, i) {
+  if (Q?.stage !== "open" || Q.picks[pid]) return;
+  const me = roster.find(p => p.pid === pid);
+  if (!me || (me.team !== 0 && me.team !== 1) || i < 0 || i >= qNow().choices.length) return;
+  Q.picks[pid] = { i, ms: Date.now() - Q.t0, team: me.team, name: me.name };
+  audio.play("pop", { vol: 0.6 });
+  quizMaybeDone();
+  render();
+}
+/* everyone's in: every awake phone has answered, and the host has entered an answer for any team without phones */
+function quizMaybeDone() {
+  const live = quizPlayers().filter(p => !p.away);
+  const phonesIn = live.every(p => Q.picks[p.pid]), hostIn = [0, 1].every(t => teamSeats(t).length || Q.teamPick[t] !== null);
+  if ((live.length || Q.teamPick.some(x => x !== null)) && phonesIn && hostIn) { clearInterval(Q._iv); setTimeout(() => { if (screen === "quiz" && Q.stage === "open") quizReveal(); }, 700); }
+}
+function quizReveal() {
+  if (Q.stage !== "open") return;
+  clearInterval(Q._iv); resetClock();
+  const c = qNow(), secs = qcfg().secs * 1000, gain = [0, 0], right = [], picks = Object.entries(Q.picks);
+  picks.forEach(([pid, p]) => {
+    const ok = p.i === c.answer, pts = ok ? 10 + Math.max(0, Math.round(10 * (1 - p.ms / secs))) : 0;
+    if (ok) right.push(p);
+    Q.total[pid] = { name: p.name, pts: (Q.total[pid]?.pts || 0) + pts };
+    room?.sendTo(pid, ok ? { t: "result", kind: "correct", answer: c.choices[c.answer], pts } : { t: "result", kind: "wrong", text: c.choices[p.i], strikes: 0, msg: `It was ${c.choices[c.answer]}` });
+    gain[p.team] += pts;
+  });
+  [0, 1].forEach(t => {
+    const seats = teamSeats(t).length;
+    if (seats) gain[t] = Math.round(gain[t] / seats);                         // average, so a bigger team has no edge
+    else if (Q.teamPick[t] !== null) gain[t] = Q.teamPick[t] === c.answer ? 15 : 0;   // host-tapped team answer
+    Q.scores[t] += gain[t];
+  });
+  right.sort((a, b) => a.ms - b.ms);
+  Q.last = { gain, right: right.length, of: picks.length, fastest: right[0] || null };
+  Q.stage = "reveal";
+  audio.play("reveal");
+  if (gain[0] || gain[1]) { setTimeout(() => audio.play("chime"), 300); confetti(60, { x: 0.5, y: 0.5 }); } else setTimeout(() => audio.wrong(), 300);
+  render();
+}
+function quizNext() {
+  if (Q.stage !== "reveal") return;
+  if (Q.i === Q.deck.length - 1) {
+    const sc = Q.scores, w = sc[0] === sc[1] ? null : sc[0] > sc[1] ? 0 : 1;
+    const mvp = Object.values(Q.total).sort((a, b) => b.pts - a.pts)[0];
+    return go("results", { kind: Q.kind, winner: w, scores: sc, mvp: mvp?.pts ? mvp : null, history: [], title: w === null ? "It's a TIE!" : `${tName(w)} wins!`, sub: `${qcfg().title} champions` });
+  }
+  Q.i++; quizRound();
+}
+function quizAct(a, v) {
+  if (a === "qTeam" && Q.stage === "open") { const [t, i] = String(v).split(".").map(Number); Q.teamPick[t] = i; audio.play("pop"); quizMaybeDone(); render(); return; }
+  if (a === "qReveal") return quizReveal();
+  if (a === "qNext") return quizNext();
+}
+function quizControls() {
+  if (!Q) return [];
+  const c = qNow();
+  if (Q.stage === "open") {
+    const noPhones = [0, 1].filter(t => !teamSeats(t).length);
+    return [...noPhones.flatMap(t => c.choices.map((ch, i) => ({ a: "qTeam", v: `${t}.${i}`, label: `${tName(t)}: ${c.choices.length > 2 ? "ABCD"[i] : ch}`, kind: `t${t} ${Q.teamPick[t] === i ? "on" : ""}` }))),
+      { a: "qReveal", label: "Reveal now", kind: "ghost" }];
+  }
+  if (Q.stage === "reveal") return [{ a: "qNext", label: Q.i === Q.deck.length - 1 ? "Final results ▶" : "Next ▶", kind: "gold", main: true }];
+  return [];
+}
+screens.quiz = {
+  enter() { audio.music(qcfg().music); },
+  render() {
+    const c = qNow(), st = Q.stage, rem = remoteOn(), L = Q.last, n = Object.keys(Q.picks).length, of = quizPlayers().filter(p => !p.away).length;
+    const two = c.choices.length === 2;
+    stage.innerHTML = `<div class="scene quiz arcade k-${Q.kind}">
+      <div class="spot-l"></div><div class="spot-r"></div>
+      <header class="scorebar">${[0, 1].map(t => `<div class="pod t${t}"><div class="pod-name">${esc(tName(t))}</div><div class="pod-score"><span>${Q.scores[t]}</span></div></div>`).join(`<div class="bank-pod"><small>${qcfg().unit}</small><b>${Q.i + 1}</b><em>of ${Q.deck.length}</em></div>`)}</header>
+      <section class="ac-card"><span class="ac-type">${esc(qcfg().title)}</span><h2>${esc(c.q)}</h2><div id="clockSlot" class="ac-clock">${timerHTML()}</div></section>
+      <section class="ac-choices ${two ? "two ff" : ""}">${c.choices.map((ch, i) => {
+        const cls = st !== "reveal" ? "" : i === c.answer ? "right" : "dim";
+        const tp = [0, 1].filter(t => Q.teamPick[t] === i).map(t => `<em class="tp t${t}">${esc(tName(t))}</em>`).join("");
+        return `<div class="ac-choice ${cls} ${two ? (i ? "fic" : "fac") : ""}" style="--d:${i}"><b>${two ? (i ? "✕" : "✓") : "ABCD"[i]}</b><span>${esc(ch)}</span>${tp}</div>`; }).join("")}</section>
+      <footer class="lower-third"><div class="lt-left"><span class="lt-tag">${st === "reveal" ? "ANSWER" : "VOTE"}</span><p>${st === "open" ? (of ? `<b>${n}</b> of ${of} answered · faster = more points!` : "Each team: tell the host your answer!")
+        : st === "reveal" ? `${L.of ? `<b>${L.right} of ${L.of}</b> got it${L.fastest ? ` · fastest: <b>${esc(L.fastest.name)}</b>` : ""} · ` : ""}${esc(c.note)}` : "Get ready…"}</p></div>
+        ${st === "reveal" ? `<div class="q-gain">${[0, 1].map(t => `<span class="t${t}">+${L.gain[t]}</span>`).join("")}</div>` : ""}</footer>
+      <div class="host-dock wide">
+        ${rem ? `<div class="remote-badge">${icon("key")} Host remote</div>` : `<span class="dock-label">HOST</span>${quizControls().map(x => `<button class="dbtn ${x.kind}" data-act="act" data-v="${x.a}:${x.v ?? ""}">${esc(x.label)}</button>`).join("")}`}
+      </div>
+      <button class="back-btn" data-act="home">${icon("home")}</button>
+    </div>`;
+  }
+};
+
+/* =========================================================
+   PUT IT IN ORDER: each team taps four steps into the right order on a phone
+   5 points per step in the right spot, +10 for the fastest perfect team.
+   ========================================================= */
+let O = null;
+const ORDER_SECS = 45;
+function startOrder() {
+  audio.play("gong"); keepAwake();
+  O = { deck: leveled(ORDER_SETS, "order-recent", x => x.t, [[1, 2], [2, 2], [3, 2]]), i: 0, scores: [0, 0], stage: "intro", sub: [null, null], left: ORDER_SECS, mix: [], last: null, rid: "" };
+  go("order");
+  orderRound();
+}
+const orderNow = () => O.deck[O.i];
+async function orderRound() {
+  clearInterval(O._iv);
+  let mix; do { mix = shuffle([0, 1, 2, 3]); } while (mix.every((x, i) => x === i));     // never already in order
+  Object.assign(O, { stage: "intro", sub: [null, null], left: ORDER_SECS, mix, last: null, rid: Math.random().toString(36).slice(2, 7) });
+  resetClock(); freshScene = true; render();
+  audio.music("game"); audio.play("timpani");
+  await card(`<div class="round-card"><div class="rc-kicker">Round ${O.i + 1} of ${O.deck.length} · ${LEVEL_NAME[orderNow().d]}</div>
+    <div class="rc-coin emo-coin"><span>1234</span></div><div class="rc-title">Put It in Order!</div><div class="rc-sub">${esc(orderNow().t)}</div></div>`, "round", 2000);
+  if (screen !== "order") return;
+  O.stage = "open"; O.t0 = Date.now(); render();
+  const o = O;
+  showClock(o.left, ORDER_SECS);
+  o._iv = setInterval(() => {
+    if (screen !== "order" || O !== o || o.stage !== "open") return clearInterval(o._iv);
+    o.left--;
+    if (o.left <= 5 && o.left > 0) audio.tick(o.left <= 3);
+    if (o.left <= 0) { audio.play("timeup"); return orderReveal(); }
+    showClock(o.left, ORDER_SECS);
+  }, 1000);
+}
+/* v = the order the team chose, as indexes into the shuffled list shown on the TV */
+function orderSubmit(t, v, who = null) {
+  if (O?.stage !== "open" || O.sub[t] || !Array.isArray(v) || v.length !== 4 || new Set(v).size !== 4 || v.some(x => !(x >= 0 && x < 4))) return;
+  O.sub[t] = { seq: v.map(x => O.mix[x]), ms: Date.now() - O.t0, name: who?.name || null, pid: who?.pid || null };
+  audio.play("coin"); strobe("flash", 500);
+  card(`<div class="banner-card t${t}"><small>Locked in!</small><b>${esc(tName(t))}</b></div>`, "banner", 1100);
+  if (O.sub[0] && O.sub[1]) { clearInterval(O._iv); setTimeout(() => { if (screen === "order" && O.stage === "open") orderReveal(); }, 900); }
+  render();
+}
+function orderReveal() {
+  if (O.stage !== "open") return;
+  clearInterval(O._iv); resetClock();
+  const gain = [0, 0], perfect = [];
+  [0, 1].forEach(t => {
+    const s = O.sub[t]; if (!s) return;
+    if (s.host) { gain[t] = 20; perfect.push(t); return; }
+    const hits = s.seq.filter((x, i) => x === i).length;
+    gain[t] = hits * 5; if (hits === 4) perfect.push(t);
+    if (s.pid) room?.sendTo(s.pid, hits ? { t: "result", kind: "correct", answer: hits === 4 ? "Perfect order!" : `${hits} of 4 in the right spot`, pts: hits * 5 } : { t: "result", kind: "wrong", text: "0 of 4 in the right spot", strikes: 0, msg: "Check the TV for the right order" });
+  });
+  const first = perfect.sort((a, b) => (O.sub[a].ms || 0) - (O.sub[b].ms || 0))[0];
+  if (first !== undefined) gain[first] += 10;
+  [0, 1].forEach(t => O.scores[t] += gain[t]);
+  O.last = { gain, first };
+  O.stage = "reveal";
+  if (first !== undefined) { sayCorrect(); strobe("gold", 1600); confetti(80, { x: 0.5, y: 0.45 }); setTimeout(() => audio.play("applause", { vol: 0.6 }), 900); }
+  else audio.play("chime");
+  render();
+}
+function orderNext() {
+  if (O.stage !== "reveal") return;
+  if (O.i === O.deck.length - 1) {
+    const sc = O.scores, w = sc[0] === sc[1] ? null : sc[0] > sc[1] ? 0 : 1;
+    return go("results", { kind: "order", winner: w, scores: sc, title: w === null ? "It's a TIE!" : `${tName(w)} wins!`, sub: "Put It in Order champions" });
+  }
+  O.i++; audio.play("whoosh"); orderRound();
+}
+function orderAct(a, v) {
+  if (a === "oGot" && O.stage === "open" && !O.sub[+v]) { O.sub[+v] = { seq: [0, 1, 2, 3], ms: Date.now() - O.t0, host: true }; audio.play("coin"); if (O.sub[0] && O.sub[1]) orderReveal(); else render(); return; }
+  if (a === "oReveal") return orderReveal();
+  if (a === "oNext") return orderNext();
+}
+function orderControls() {
+  if (!O) return [];
+  if (O.stage === "open") return [...[0, 1].filter(t => !O.sub[t]).map(t => ({ a: "oGot", v: t, label: `✓ ${tName(t)} got it right`, kind: `t${t}` })), { a: "oReveal", label: "Reveal the order", kind: "ghost" }];
+  if (O.stage === "reveal") return [{ a: "oNext", label: O.i === O.deck.length - 1 ? "Final results ▶" : "Next round ▶", kind: "gold", main: true }];
+  return [];
+}
+screens.order = {
+  enter() { audio.music("game"); },
+  render() {
+    const set = orderNow(), st = O.stage, rem = remoteOn(), L = O.last;
+    const items = st === "reveal"
+      ? set.s.map((x, i) => `<li class="oi right" style="--d:${i}"><em>${i + 1}</em><span>${esc(x)}</span>${[0, 1].map(t => O.sub[t] && !O.sub[t].host ? `<b class="ok t${t} ${O.sub[t].seq[i] === i ? "" : "no"}">${O.sub[t].seq[i] === i ? "✓" : "✕"}</b>` : "").join("")}</li>`).join("")
+      : O.mix.map((x, i) => `<li class="oi" style="--d:${i}"><em>${"ABCD"[i]}</em><span>${esc(set.s[x])}</span></li>`).join("");
+    stage.innerHTML = `<div class="scene order">
+      <div class="spot-l"></div><div class="spot-r"></div>
+      <header class="scorebar">${[0, 1].map(t => `<div class="pod t${t} ${O.sub[t] && st === "open" ? "lit" : ""}"><div class="pod-name">${esc(tName(t))}</div><div class="pod-score"><span>${O.scores[t]}</span></div></div>`).join(`<div class="bank-pod"><small>Round</small><b>${O.i + 1}</b><em>of ${O.deck.length}</em></div>`)}</header>
+      <section class="order-stage ${st}">
+        <div class="emoji-cat">${LEVEL_NAME[set.d]} · ${esc(set.t)}</div>
+        <ol class="order-list">${items}</ol>
+        <div class="order-locks">${[0, 1].map(t => `<span class="lock t${t} ${O.sub[t] ? "on" : ""}">${O.sub[t] ? `🔒 ${esc(tName(t))} · ${Math.round(O.sub[t].ms / 1000)}s` : `${esc(tName(t))} thinking…`}</span>`).join("")}</div>
+      </section>
+      <footer class="lower-third"><div class="lt-left"><span class="lt-tag">${st === "reveal" ? "ANSWER" : "ORDER"}</span><p>${st === "open" ? "Tap the steps in order on your phone, then lock in · 5 pts per step"
+        : st === "reveal" ? (L.first !== undefined ? `<b>${esc(tName(L.first))}</b> nailed it first! +10 bonus` : "Here's the right order") : "Get ready…"}</p></div>
+        ${st === "reveal" ? `<div class="q-gain">${[0, 1].map(t => `<span class="t${t}">+${L.gain[t]}</span>`).join("")}</div>` : `<div class="lt-right"><div id="clockSlot">${timerHTML()}</div></div>`}</footer>
+      <div class="host-dock wide">
+        ${rem ? `<div class="remote-badge">${icon("key")} Host remote</div>` : `<span class="dock-label">HOST</span>${orderControls().map(x => `<button class="dbtn ${x.kind}" data-act="act" data-v="${x.a}:${x.v ?? ""}">${esc(x.label)}</button>`).join("")}`}
+      </div>
+      <button class="back-btn" data-act="home">${icon("home")}</button>
+    </div>`;
+  }
+};
 
 /* =========================================================
    CELEBRATION (win screen): bouncing gifts, ornaments, stars, coins
@@ -1476,7 +1761,7 @@ screens.results = {
       <p class="res-sub">${esc(R.sub)}</p>
       ${R.kind === "fast" && R.fmTeams ? `<div class="res-pods">${[0, 1].map(t => `<div class="res-pod t${t} ${R.winner === t ? "champ" : ""}">${R.winner === t ? icon("crown") : ""}<span>${esc(tName(t))}</span><b>${R.fmTeams[t]}</b></div>`).join("")}</div>`
         : R.kind === "fast" ? `<div class="res-pod solo ${R.won ? "champ" : ""}"><span>Fast Money total</span><b>${R.scores[0]}</b></div>` : `<div class="res-pods">${pods}</div>`}
-      ${R.history?.length ? `<div class="res-rounds">${R.history.map(h => `<span class="t${h.team}"><em>R${h.round}${h.mult > 1 ? ` ×${h.mult}` : ""}</em>${esc(tName(h.team))} +${h.pts}${h.stolen ? " (steal)" : ""}</span>`).join("")}
+      ${R.history?.length || R.mvp ? `<div class="res-rounds">${(R.history || []).map(h => `<span class="t${h.team}"><em>R${h.round}${h.mult > 1 ? ` ×${h.mult}` : ""}</em>${esc(tName(h.team))} +${h.pts}${h.stolen ? " (steal)" : ""}</span>`).join("")}
         ${R.mvp ? `<span class="mvp">${icon("star")} MVP: ${esc(R.mvp.name)} · ${R.mvp.pts} pts</span>` : ""}</div>` : ""}
       <div class="res-actions">
         <button class="btn gold xl" data-act="again">${icon("play")} Play again</button>
@@ -1493,7 +1778,7 @@ actions.fmAll = () => {
   F.phase = "final"; F.tops = F.tops || 0;
   go("fast", null);
 };
-actions.again = () => { const k = R.kind; if (k === "fast") startFast(F?.team ?? 0); else if (k === "arcade") startArcade(); else if (k === "carol") startCarol(); else if (k === "emoji") startEmoji(); else startSurvey(); };
+actions.again = () => { const k = R.kind; if (k === "fast") startFast(F?.team ?? 0); else if (k === "arcade") startArcade(); else if (k === "carol") startCarol(); else if (CLUE[k]) startEmoji(k); else if (QUIZ[k]) startQuiz(k); else if (k === "order") startOrder(); else startSurvey(); };
 actions.fastFromResults = () => startFast(R.winner ?? 0);
 
 /* =========================================================
@@ -1507,7 +1792,7 @@ screens.how = {
       [icon("key"), "The host's secret remote", "The host scans the small code. Their phone shows every answer privately and has the buttons: reveal, ✕ strike, play/pass, next."],
       [icon("bolt"), "No phones? Still works", "The face-off players race to slap the table. The host taps who was first, taps tiles to reveal, and taps ✕ for a wrong answer."],
       [icon("crown"), "Strikes & steals", "Three wrong answers and the other team gets ONE steal answer to take the whole bank. Later rounds score double, then triple."],
-      [icon("book"), "Fast Money & Bible Challenge", "Bonus games from the menu. Fast Money: two players, five questions, beat 200. Bible Challenge: Scripture multiple choice."]
+      [icon("book"), "10 more games", "Fast Money, Bible Challenge, Name That Carol, Emoji Pictionary, Zoom Reveal, Fact or Fiction, Who Am I?, Finish the Verse, Put It in Order and Odd One Out. Pick one from the menu!"]
     ];
     stage.innerHTML = `<div class="scene how">${rays()}<h1 class="how-title">How to Play</h1>
       <div class="how-grid">${steps.map(([ic, h, p], i) => `<article style="--d:${i}">${ic}<h3>${h}</h3><p>${p}</p></article>`).join("")}</div>
@@ -1522,7 +1807,7 @@ screens.how = {
    ========================================================= */
 function playerView(pid) {
   const me = roster.find(p => p.pid === pid);
-  const base = { screen, teams: [tName(0), tName(1)], scores: G && screen === "survey" ? G.scores : A && screen === "arcade" ? A.scores : C && screen === "carol" ? C.scores : E && screen === "emoji" ? E.scores : screen === "results" && R?.scores?.length === 2 ? R.scores : [0, 0], team: me?.team ?? null, name: me?.name || "" };
+  const base = { screen, teams: [tName(0), tName(1)], scores: G && screen === "survey" ? G.scores : A && screen === "arcade" ? A.scores : C && screen === "carol" ? C.scores : E && screen === "emoji" ? E.scores : Q && screen === "quiz" ? Q.scores : O && screen === "order" ? O.scores : screen === "results" && R?.scores?.length === 2 ? R.scores : [0, 0], team: me?.team ?? null, name: me?.name || "" };
   let status = "Watch the TV!", buzz = "off", tone = "idle";
   if (screen === "lobby") status = me?.team === null || me?.team === undefined ? "Pick your team!" : "You're in! Waiting for the host to start…";
   if (screen === "survey" && G) {
@@ -1582,9 +1867,24 @@ function playerView(pid) {
     answerNow = false;
     if (!mine && A.picked === null) choices = choices.map(ch => ({ ...ch, state: "locked" }));
   }
-  if (screen === "emoji" && E) { mode = "emoji"; q = E.deck[E.i].e.slice(0, E.shown).join(" "); }
+  if (screen === "emoji" && E) { mode = E.kind; q = cfg().q(emojiNow(), E.shown); }
+  let order = null;
+  if (screen === "quiz" && Q) {
+    const c = qNow(), mine = Q.picks[pid], playing = me && (me.team === 0 || me.team === 1);
+    mode = "quiz"; q = c.q; answerNow = false;
+    choices = c.choices.map((t, i) => ({ t, state: Q.stage === "reveal" ? (i === c.answer ? "right" : mine?.i === i ? "wrong" : "dim") : mine ? (mine.i === i ? "chosen" : "dim") : Q.stage === "open" && playing ? "" : "locked" }));
+    status = Q.stage === "open" ? (mine ? "Locked in! Watch the TV" : "Quick! Tap your answer") : Q.stage === "reveal" ? (mine?.i === c.answer ? "You got it!" : "Answer's on the TV") : "Get ready…";
+    tone = Q.stage === "open" && !mine ? "hot" : "idle";
+  }
+  if (screen === "order" && O && me && (me.team === 0 || me.team === 1)) {
+    const set = orderNow();
+    mode = "order"; answerNow = false;
+    order = { rid: O.rid, stage: O.stage, items: O.mix.map(x => set.s[x]), locked: !!O.sub[me.team], title: set.t, right: O.stage === "reveal" ? set.s : null };
+    status = O.stage === "open" ? (O.sub[me.team] ? `${O.sub[me.team].name || "Your team"} locked in!` : "Tap the steps in order, then lock in") : O.stage === "reveal" ? "The right order is on the TV" : "Get ready…";
+    tone = O.stage === "open" && !O.sub[me.team] ? "hot" : "idle";
+  }
   if (screen === "carol") mode = "carol";
-  return { ...base, status, buzz, tone, answer: answerNow, mode, choices, pp, pending: !!G?.pending && screen === "survey", q };
+  return { ...base, status, buzz, tone, answer: answerNow, mode, choices, pp, order, pending: !!G?.pending && screen === "survey", q };
 }
 function hostView() {
   const v = { screen, teams: [tName(0), tName(1)] };
@@ -1599,7 +1899,9 @@ function hostView() {
   if (screen === "results") v.controls = [{ a: "again", label: "Play again", kind: "gold" }, ...(R?.kind === "survey" ? [{ a: "fastFromResults", label: "Fast Money", kind: "red" }] : []), { a: "menu", label: "Menu", kind: "ghost" }];
   if (screen === "lobby") v.controls = [{ a: "startGameRemote", label: "Start the show ▶", kind: "gold" }];
   if (screen === "carol" && C) Object.assign(v, { prompt: `Now playing (only you can see): ${carolNow().title}`, controls: carolControls() });
-  if (screen === "emoji" && E) Object.assign(v, { prompt: `Answer (only you can see): ${emojiNow().a}`, q: emojiNow().e.join(" "), controls: emojiControls() });
+  if (screen === "emoji" && E) Object.assign(v, { prompt: `${cfg().title} · answer (only you can see): ${emojiNow().a}`, q: E.kind === "emoji" ? emojiNow().e.join(" ") : "", controls: emojiControls() });
+  if (screen === "quiz" && Q) Object.assign(v, { prompt: `${qNow().q} · Answer: ${qNow().choices[qNow().answer]}`, controls: quizControls() });
+  if (screen === "order" && O) Object.assign(v, { prompt: `${orderNow().t}: ${orderNow().s.join(" → ")}`, controls: orderControls() });
   if (screen === "fast" && F && (F.phase === "rev1" || F.phase === "rev2")) {
     const p = F.phase === "rev1" ? 0 : 1;
     v.fmFixRows = F.qs.slice(0, F.shown[p]).map((q, qi) => ({ p, q: qi, question: q.q, said: F.fixed?.[`${p}.${qi}`] ?? F.ans[p][qi] ?? "", pick: F.pick[p][qi], options: q.a.map(([t, pts], i) => ({ i, label: `${t} · ${pts}` })) }));
@@ -1617,4 +1919,4 @@ history.replaceState({ screen: "cover" }, "");
 screen = "cover"; document.body.dataset.screen = "cover";
 document.getElementById("cover").hidden = false;
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js");
-window.__CSS = { S, get G() { return G; }, get F() { return F; }, get A() { return A; }, get room() { return room; }, get E() { return E; }, get C() { return C; }, go, act };
+window.__CSS = { S, get G() { return G; }, get F() { return F; }, get A() { return A; }, get room() { return room; }, get E() { return E; }, get Q() { return Q; }, get O() { return O; }, get C() { return C; }, go, act };
