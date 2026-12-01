@@ -157,3 +157,12 @@ input:focus{border-color:var(--gold)}
 .ord-row .send-btn{flex:1}
 .ord-undo{padding:0 20px;border-radius:14px;font-weight:800;background:#ffffff1c;border:2px solid #ffffff33;color:#fff}
 .ord-undo:disabled{opacity:.4}
+/* v17: drag to order */
+.ord-list.live .ord-btn{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;transition:transform .15s}
+.ord-list.live .ord-btn.dragging{transition:none;z-index:5;position:relative;box-shadow:0 14px 30px #000c;border-color:#fff;cursor:grabbing}
+.ord-list.live .ord-btn em{background:radial-gradient(circle at 35% 30%,#fffbe0,#f7cf5a 45%,#b07818)}
+.ord-btn span{flex:1}
+.ord-btn .grip{font-style:normal;color:#ffffff66;font-size:20px;letter-spacing:-3px}
+.ord-btn .mv{flex:none;width:38px;height:38px;border-radius:10px;font-size:15px;color:#fff;background:#ffffff1c;border:2px solid #ffffff33}
+.ord-btn .mv:disabled{opacity:.25}
+.ord-help{display:block;margin-top:4px;font:700 13px Inter;color:var(--gold2);text-transform:none;letter-spacing:0}

@@ -56,3 +56,4 @@ next-env.d.ts
 /package-lock.json
 _source_assets/
 .claude/
+_etsy_delivery/

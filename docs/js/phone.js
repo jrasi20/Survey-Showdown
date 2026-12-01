@@ -1,5 +1,6 @@
 // Phone controller: a player's team buzzer, or the host's secret answer remote.
-import { Client } from "./net.js?v=16";
+import { Client } from "./net.js?v=17";
+import { dragSort } from "./dragsort.js?v=17";
 
 const $ = s => document.querySelector(s);
 const app = $("#app");
@@ -166,24 +167,30 @@ function toggleMic() {
   try { recog.start(); } catch { listening = false; render(); }
 }
 
-/* ---------- Put It in Order: tap the steps 1-2-3-4, then lock in ---------- */
-let orderSel = [], orderRid = "";
+/* ---------- Put It in Order: drag the steps (or use ▲▼), then lock in ---------- */
+let orderSeq = [0, 1, 2, 3], orderRid = "";
 function renderOrder(s, teams) {
   const o = s.order;
-  if (o.rid !== orderRid) { orderRid = o.rid; orderSel = []; }
+  if (o.rid !== orderRid) { orderRid = o.rid; orderSeq = o.items.map((_, i) => i); }
+  if ($(".ord-list[data-dragging]")) return;                 // never redraw under a finger mid-drag
   const open = o.stage === "open" && !o.locked;
   app.innerHTML = `
     <header class="p-top"><div class="me"><small>${esc(teams[s.team] || "")}</small><b>${esc(s.name || "")}</b></div>
       <div class="mini-score"><span class="s0">${s.scores?.[0] ?? 0}</span><span class="s1">${s.scores?.[1] ?? 0}</span></div></header>
     <p class="status">${esc(s.status)}</p>
-    <div class="ans-q small-q">${esc(o.title)}</div>
+    <div class="ans-q small-q">${esc(o.title)}${open ? `<small class="ord-help">Drag to move · first at the top</small>` : ""}</div>
     ${o.right ? `<ol class="ord-list">${o.right.map((t, i) => `<li class="ord-btn on"><em>${i + 1}</em><span>${esc(t)}</span></li>`).join("")}</ol>`
-      : `<div class="ord-list">${o.items.map((t, i) => { const n = orderSel.indexOf(i); return `<button class="ord-btn ${n >= 0 ? "on" : ""}" data-i="${i}" ${!open || n >= 0 ? "disabled" : ""}><em>${n >= 0 ? n + 1 : ""}</em><span>${esc(t)}</span></button>`; }).join("")}</div>
-      ${open ? `<div class="ord-row"><button class="ord-undo" id="oUndo" ${orderSel.length ? "" : "disabled"}>Undo</button><button class="send-btn" id="oLock" ${orderSel.length === 4 ? "" : "disabled"}>Lock in ▶</button></div>` : ""}`}
+      : `<ol class="ord-list ${open ? "live" : "done"}" id="ordList">${orderSeq.map((k, pos) => `<li class="ord-btn ${open ? "" : "on"}" data-k="${k}"><em>${pos + 1}</em><span>${esc(o.items[k])}</span>
+          ${open ? `<i class="grip" aria-hidden="true">⋮⋮</i><button class="mv" data-mv="${pos}:-1" ${pos ? "" : "disabled"} aria-label="Move up">▲</button><button class="mv" data-mv="${pos}:1" ${pos < 3 ? "" : "disabled"} aria-label="Move down">▼</button>` : ""}</li>`).join("")}</ol>
+      ${open ? `<button class="send-btn" id="oLock">Lock in this order ▶</button>` : ""}`}
     <footer class="p-foot">${linkLine()}</footer>`;
-  app.querySelectorAll(".ord-btn[data-i]").forEach(b => b.onclick = () => { if (b.disabled || orderSel.length >= 4) return; unlock(); vib(25); orderSel.push(+b.dataset.i); render(); });
-  $("#oUndo")?.addEventListener("click", () => { orderSel.pop(); vib(15); render(); });
-  $("#oLock")?.addEventListener("click", () => { if (orderSel.length !== 4) return; unlock(); vib([40, 30, 80]); client.send({ t: "order", v: orderSel }); });
+  if (!open) return;
+  dragSort($("#ordList"), ids => { orderSeq = ids.map(Number); vib(20); render(); });
+  app.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => {
+    const [pos, dir] = b.dataset.mv.split(":").map(Number), to = pos + dir;
+    [orderSeq[pos], orderSeq[to]] = [orderSeq[to], orderSeq[pos]]; vib(15); render();
+  });
+  $("#oLock").onclick = () => { unlock(); vib([40, 30, 80]); client.send({ t: "order", v: orderSeq }); };
 }
 
 /* ---------- Bible Challenge: tap an option ---------- */
