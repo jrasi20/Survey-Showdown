@@ -1,6 +1,6 @@
 // Phone controller: a player's team buzzer, or the host's secret answer remote.
-import { Client } from "./net.js?v=17";
-import { dragSort } from "./dragsort.js?v=17";
+import { Client } from "./net.js?v=18";
+import { dragSort } from "./dragsort.js?v=18";
 
 const $ = s => document.querySelector(s);
 const app = $("#app");

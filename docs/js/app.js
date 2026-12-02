@@ -1,12 +1,12 @@
 // Christmas Bible Survey Showdown: TV / HOST SCREEN
 // The TV is a 1600x900 broadcast stage scaled to fit. Phones join by QR:
 // players get team buzzers, the host gets a private answer remote.
-import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, EMOJI_PUZZLES, FACT_FICTION, WHO_AM_I, VERSES, ORDER_SETS, ODD_ONE_OUT, ZOOM_PICS, shuffle } from "./data.js?v=17";
-import { audio } from "./audio.js?v=17";
-import { startSnow, confetti, confettiRain, countUp } from "./fx.js?v=17";
-import { Room, joinUrl } from "./net.js?v=17";
-import { matchAnswer, answerScore, coverage } from "./match.js?v=17";
-import { dragSort } from "./dragsort.js?v=17";
+import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, EMOJI_PUZZLES, FACT_FICTION, WHO_AM_I, VERSES, ORDER_SETS, ODD_ONE_OUT, ZOOM_PICS, shuffle } from "./data.js?v=18";
+import { audio } from "./audio.js?v=18";
+import { startSnow, confetti, confettiRain, countUp } from "./fx.js?v=18";
+import { Room, joinUrl } from "./net.js?v=18";
+import { matchAnswer, answerScore, coverage } from "./match.js?v=18";
+import { dragSort } from "./dragsort.js?v=18";
 
 /* ================= state ================= */
 const store = {
@@ -297,13 +297,15 @@ let unlocked = store.get("access", "") === ACCESS_HASH;
   history.replaceState(history.state, "", u.pathname + u.search + u.hash);
 })();
 function showGate(msg = "") {
+  document.body.classList.add("gating");          // the cover hides the stage: lift the stage (and this card) above it
   card(`<form class="panel-card gate" data-form="gate" autocomplete="off"><h2>${icon("key")} Enter your access code</h2>
     <p>Scan the QR code in your Etsy download, or type the code printed under it.</p>
     <input id="gateCode" placeholder="STAR-XXXXX" maxlength="16" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
     ${msg ? `<p class="gate-msg">${esc(msg)}</p>` : ""}
-    <div class="row"><button type="button" class="btn ghost" data-act="closeCard">Cancel</button><button class="btn gold" type="submit">Unlock ▶</button></div></form>`, "panel", 0);
+    <div class="row"><button type="button" class="btn ghost" data-act="closeGate">Cancel</button><button class="btn gold" type="submit">Unlock ▶</button></div></form>`, "panel", 0);
   setTimeout(() => document.getElementById("gateCode")?.focus(), 50);
 }
+actions.closeGate = () => { closeCard(true); document.body.classList.remove("gating"); };
 actions.enterGame = () => {
   if (!unlocked) { audio.unlock(); return showGate(); }
   audio.unlock();
@@ -676,7 +678,7 @@ document.addEventListener("submit", e => {
     e.preventDefault(); audio.unlock();
     const v = f.querySelector("input").value;
     codeHash(v).then(h => {
-      if (h === ACCESS_HASH) { unlocked = true; store.set("access", ACCESS_HASH); closeCard(true); actions.enterGame(); }
+      if (h === ACCESS_HASH) { unlocked = true; store.set("access", ACCESS_HASH); actions.closeGate(); actions.enterGame(); }
       else { audio.play("nope"); showGate(v.trim() ? "That code didn't work. Check the letters and try again." : ""); }
     });
     return;

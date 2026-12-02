@@ -885,3 +885,9 @@ body.portrait-phone #rotate-hint small{display:none}
 .gate h2{display:flex;align-items:center;justify-content:center;gap:12px}
 .gate input{width:100%;height:76px;border-radius:18px;text-align:center;font:800 40px Oswald;letter-spacing:.12em;text-transform:uppercase;color:#14214a;background:#fffdf4;border:4px solid #f5c451}
 .gate .gate-msg{color:#ff9aa5;font-weight:800}
+body.gating #viewport{display:block!important;z-index:20}
+/* ---------- v18 menu layout: room above the title, block centered on the stage, brand badge balancing the tools ---------- */
+.scene.home{justify-content:center;padding:0}
+.home .home-logo{width:600px;margin:0 0 26px}
+.home .home-btns{gap:20px}
+.home .brand-corner{left:26px;top:20px;bottom:auto;width:104px;z-index:20}
