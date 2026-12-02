@@ -1,0 +1,347 @@
+/* =========================================================================
+   HOST SCREEN, UPRIGHT (phones and tablets held tall).
+   fit() in app.js sets body.portrait and gives the game area its own tall size
+   (--gw wide, at least 1350 tall). --tap is always 44 real pixels.
+   Everything flows top to bottom instead of being pinned to the 16:9 board.
+   ========================================================================= */
+body.portrait #scene-root{width:var(--gw);height:var(--gh);margin:calc(var(--gh) / -2) 0 0 calc(var(--gw) / -2)}
+body.portrait .scene{display:flex;flex-direction:column;align-items:stretch;gap:20px;overflow:hidden;
+  padding:calc(var(--tap) + 46px + env(safe-area-inset-top) / var(--s)) 28px calc(24px + env(safe-area-inset-bottom) / var(--s))}
+body.portrait .scene > *{flex:none}
+body.portrait .scene .rays{position:absolute;left:50%;top:32%;width:2400px;height:2400px;margin:-1200px 0 0 -1200px}
+body.portrait .scene .bokeh{position:absolute;inset:0}
+body.portrait .scene .spot-l,body.portrait .scene .spot-r{position:absolute;top:-200px;height:2000px}
+body.portrait #rotate-hint{display:none !important}
+
+/* corner buttons */
+body.portrait .corner-tools{position:absolute;top:calc(18px + env(safe-area-inset-top) / var(--s));right:22px;gap:10px}
+body.portrait .tool{width:max(96px,var(--tap));min-height:var(--tap);justify-content:center;font-size:17px;padding:4px 2px}
+body.portrait .tool .ico{width:32px;height:32px}
+body.portrait .back-btn{position:absolute;top:calc(18px + env(safe-area-inset-top) / var(--s));left:22px;width:var(--tap);height:var(--tap)}
+body.portrait .back-btn .ico{width:48%;height:48%}
+
+/* ---------- menu ---------- */
+body.portrait .scene.home{justify-content:center;gap:24px}
+body.portrait .home .brand-corner{position:absolute;top:calc(14px + env(safe-area-inset-top) / var(--s));left:20px;bottom:auto;width:auto;height:calc(var(--tap) + 12px)}
+body.portrait .home .home-logo{width:min(94%,760px);margin:0 auto}
+body.portrait .home .home-btns{width:100%;gap:18px}
+body.portrait .home .mega-row{flex-direction:column;width:100%;gap:18px}
+body.portrait .home .mega-row .mega{width:100%;height:max(136px,var(--tap))}
+body.portrait .home .mega-row .mega-txt b{font-size:46px;white-space:nowrap}
+body.portrait .home .mega-row .mega-txt small{font-size:27px}
+body.portrait .game-grid{grid-template-columns:1fr 1fr;width:100%;gap:16px}
+body.portrait .game-tile{height:max(104px,var(--tap));gap:14px;padding:0 20px}
+body.portrait .game-tile .ico{width:44px;height:44px}
+body.portrait .game-tile b{font-size:28px}
+
+/* ---------- lobby ---------- */
+body.portrait .scene.lobby{gap:16px}
+body.portrait .lobby .lobby-head .kicker{display:none}
+body.portrait .lobby .lobby-head h1{font-size:60px}
+body.portrait .mode-seg{display:flex;margin-top:12px}
+body.portrait .mode-seg button{flex:1;justify-content:center;min-height:var(--tap);font-size:24px;padding:6px 10px}
+body.portrait .lobby .lobby-grid,body.portrait .lobby .lobby-grid.solo{grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr);gap:16px;margin-top:0;height:auto;flex:1 1 0;min-height:0}
+body.portrait .lobby .lobby-grid .join-card{order:0;grid-column:1/3;height:auto;padding:14px;gap:8px}
+body.portrait .lobby .join-card .qr{width:min(340px,calc(var(--gh) * .22));height:min(340px,calc(var(--gh) * .22))}
+body.portrait .lobby .code-line{font-size:22px}
+body.portrait .lobby .code-line .code{font-size:42px}
+body.portrait .lobby .team-pod{height:auto;min-height:0;padding:16px;gap:10px;overflow:hidden}
+body.portrait .pod-label{font-size:19px;letter-spacing:.1em}
+body.portrait .team-name{font-size:34px;padding:6px 8px;min-height:var(--tap)}
+body.portrait .chip{font-size:22px;padding:6px 12px}
+body.portrait .lobby-foot{position:static;flex-direction:column;align-items:stretch;gap:14px}
+body.portrait .host-qr{max-width:none;padding:10px 18px 10px 10px}
+body.portrait .qr.small{width:120px;height:120px}
+body.portrait .host-qr b{font-size:26px}
+body.portrait .host-qr small{font-size:21px}
+body.portrait .start-wrap{align-items:stretch;gap:12px}
+body.portrait .start-warn{max-width:none;text-align:center;font-size:21px}
+body.portrait .btn{min-height:var(--tap)}
+body.portrait .btn.xl{min-height:max(96px,var(--tap));font-size:36px}
+body.portrait .btn.mic-check{min-height:var(--tap);font-size:24px}
+body.portrait .lobby-choosing{position:static}
+
+/* ---------- score bar (every game) ---------- */
+body.portrait .scorebar{position:relative;top:auto;left:auto;right:auto;grid-template-columns:1fr 130px 1fr;gap:12px;height:148px}
+body.portrait .pod{grid-template-columns:1fr;grid-template-rows:auto 1fr;padding:10px 14px;justify-items:center;border-radius:20px}
+body.portrait .pod-name{font-size:30px;max-width:100%}
+body.portrait .pod-score{grid-row:2;grid-column:1;min-width:130px;height:70px}
+body.portrait .pod-score span{font-size:56px}
+body.portrait .pod-roster{display:none}
+body.portrait .pod.lit{transform:none}
+body.portrait .bank-pod small{font-size:16px;letter-spacing:.04em;text-align:center}
+body.portrait .bank-pod b{font-size:54px}
+body.portrait .buzz-flag{font-size:18px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- Survey Showdown ---------- */
+body.portrait .qbar{position:relative;top:auto;left:auto;right:auto;height:auto;min-height:128px;padding:14px 10px}
+body.portrait .qbar span{font-size:18px;letter-spacing:.12em}
+body.portrait .qbar h2,body.portrait .qbar h2.long{font-size:40px;padding:0 8px}
+body.portrait .board-shell{position:relative;top:auto;left:auto;right:auto;height:auto;flex:1 1 0;min-height:430px}
+body.portrait .board-chrome{padding:14px;border-radius:26px}
+body.portrait .board{padding:12px;gap:12px}
+body.portrait .slat{min-height:var(--tap)}
+body.portrait .back{padding-left:14px}
+body.portrait .back .ans{font-size:30px;line-height:1.05;white-space:normal;text-align:left}
+body.portrait .back strong{min-width:76px;font-size:40px}
+body.portrait .peek{left:10px;right:10px;text-align:center;font-size:20px}
+body.portrait .said-bubble,body.portrait .said-bubble.long{top:46%;max-width:90%;padding:18px 30px}
+body.portrait .said-bubble b,body.portrait .said-bubble.long b{font-size:46px;white-space:normal;text-align:center}
+
+/* ---------- message bar + host buttons ---------- */
+body.portrait .scene .lower-third{position:relative;top:auto;left:auto;right:auto;height:auto;min-height:112px;padding:12px 16px 12px 0;gap:12px}
+body.portrait .lt-left{flex:1;gap:14px}
+body.portrait .lt-tag{display:none}
+body.portrait .lt-left p{white-space:normal;font-size:29px;line-height:1.25;padding-left:20px;max-height:150px}
+body.portrait .lt-right{gap:12px;flex:none}
+body.portrait .strikes{gap:6px}
+body.portrait .strikes span{width:46px;height:46px;font-size:32px}
+body.portrait .clock{width:86px;height:86px}
+body.portrait .host-dock,body.portrait .host-dock.wide{position:relative;left:auto;right:auto;bottom:auto;transform:none;width:100%;max-width:none;height:auto;flex-wrap:wrap;gap:14px;padding:14px;border-radius:22px;
+  background:linear-gradient(180deg,#0d2152f2,#050f2af2);border:2px solid #f5c45155}
+body.portrait .dock-label,body.portrait .dock-tip{display:none}
+body.portrait .host-dock > .dbtn{flex:1 1 40%;justify-content:center;min-height:max(84px,var(--tap));height:auto;padding:8px 14px;font-size:27px;line-height:1.1;text-align:center}
+body.portrait .host-dock > .dbtn.gold:last-child{flex-basis:100%}
+body.portrait .tv-answer{flex:1 1 100%;gap:10px;padding:8px}
+body.portrait .tv-answer input{flex:1;width:0;min-width:0;height:max(84px,var(--tap));font-size:max(30px,calc(16px / var(--s)))}
+body.portrait .host-dock .tv-answer .dbtn{flex:none;padding:0 22px}
+body.portrait .host-dock .tv-answer .dbtn.mic{width:max(84px,var(--tap));padding:0}
+body.portrait .remote-badge{position:static;flex:1;justify-content:center;font-size:24px}
+body.portrait .tpick{flex:1 1 100%;min-height:var(--tap);padding:8px 12px;justify-content:space-between}
+body.portrait .tpick em{flex:1;max-width:none;font-size:26px}
+body.portrait .tpick button{width:max(80px,var(--tap));height:max(76px,var(--tap));font-size:34px}
+
+/* ---------- Bible Challenge · Fact or Fiction · Odd One Out ---------- */
+body.portrait .ac-card{position:relative;top:auto;left:auto;right:auto;height:auto;min-height:250px;padding:24px 24px 110px;flex:0 1 auto}
+body.portrait .ac-card h2,body.portrait .quiz .ac-card h2{font-size:46px}
+body.portrait .ac-clock{right:50%;top:auto;bottom:12px;transform:translateX(50%)}
+body.portrait .ac-choices,body.portrait .ac-choices.ff,body.portrait .ac-choices.two{position:relative;top:auto;left:auto;right:auto;grid-template-columns:1fr;gap:16px;flex:1 1 0;min-height:0;grid-auto-rows:minmax(max(96px,var(--tap)),170px);align-content:center}
+body.portrait .ac-choice,body.portrait .ac-choices.ff .ac-choice{height:auto;min-height:var(--tap);font-size:38px;padding:0 26px}
+body.portrait .q-gain{flex:none;padding-right:0}
+
+/* ---------- Carol · clue rounds · Put It in Order ---------- */
+body.portrait .carol-stage,body.portrait .emoji-stage,body.portrait .order-stage{position:relative;top:auto;left:auto;right:auto;height:auto;flex:1 1 0;min-height:0}
+body.portrait .carol-hint{left:20px;right:20px;font-size:38px}
+body.portrait .carol-title{white-space:normal;width:90%;padding:16px 20px;text-align:center}
+body.portrait .carol-title b{font-size:48px}
+body.portrait .eq i{width:14px}
+body.portrait .emoji-stage{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:16px;padding:20px 18px}
+body.portrait .emoji-stage > *{position:relative;top:auto !important;left:auto;right:auto;bottom:auto;transform:none;margin:0}
+body.portrait .emoji-cat{font-size:22px;letter-spacing:.1em;text-align:center}
+body.portrait .emoji-row{flex-wrap:wrap;gap:18px}
+body.portrait .emo,body.portrait .emoji-row.n5 .emo{width:186px;height:186px;font-size:116px}
+body.portrait .emoji-tiles{left:0;right:0;gap:10px 20px}
+body.portrait .ew i{width:36px;height:50px;font-size:28px}
+body.portrait .emoji-hint{font-size:34px}
+body.portrait .emoji-result{white-space:normal;text-align:center;font-size:38px}
+body.portrait .who-clues{width:100%;gap:14px}
+body.portrait .who-clues li{height:auto;min-height:68px;padding:8px 16px;font-size:30px;line-height:1.15}
+body.portrait .verse-card{padding:24px;font-size:38px}
+body.portrait .zoom-frame{width:100%;height:min(420px,calc(var(--gh) * .26))}
+body.portrait .order-stage{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:14px;padding:20px 18px}
+body.portrait .order-stage > *{position:relative;top:auto;left:auto;right:auto;bottom:auto;transform:none}
+body.portrait .order-list{width:100%;gap:14px}
+body.portrait .oi{height:auto;min-height:max(96px,calc(var(--tap) + 12px));padding:6px 12px;gap:12px;font-size:32px;line-height:1.1}
+body.portrait .oi .mv{flex:none;width:var(--tap);height:var(--tap)}
+body.portrait .oi .grip{display:none}
+body.portrait .lock{font-size:22px;padding:8px 14px}
+body.portrait .order-locks{gap:12px}
+
+/* ---------- Fast Money ---------- */
+body.portrait .fast .fm-board-wrap,body.portrait .fm-center{position:relative;left:auto;right:auto;top:auto;height:auto;flex:1 1 0;min-height:0;width:100%}
+body.portrait .fast .fm-board-wrap.hidden{display:none}
+body.portrait .fm-board{padding:14px}
+body.portrait .fm-row,body.portrait .fm-heads{gap:10px}
+body.portrait .fm-cell{padding-left:10px}
+body.portrait .fm-cell .said{white-space:normal;font-size:26px;line-height:1.05;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+body.portrait .fm-cell .said.long{font-size:22px}
+body.portrait .fm-board.tops .fm-cell .said{font-size:21px}
+body.portrait .fm-cell b{min-width:64px;font-size:34px}
+body.portrait .fm-cell .was-line{white-space:normal;font-size:16px}
+body.portrait .fm-cell.top::after{right:70px}
+body.portrait .fm-center{padding:24px}
+body.portrait .fm-intro h1{font-size:104px}
+body.portrait .fm-intro p{font-size:32px}
+body.portrait .fm-team{width:100%}
+body.portrait .fm-team button{flex:1;min-height:max(96px,var(--tap));padding:8px;font-size:34px}
+body.portrait .fm-who{flex-direction:column}
+body.portrait .fm-live{padding:0 10px}
+body.portrait .fm-q h2{font-size:54px}
+
+/* ---------- results + how to play ---------- */
+body.portrait .scene.results{align-items:center;justify-content:center;gap:20px}
+body.portrait .res-title{font-size:78px;max-width:100%}
+body.portrait .res-sub{font-size:27px;letter-spacing:.08em;text-align:center}
+body.portrait .res-pods{width:100%;gap:18px;justify-content:center}
+body.portrait .res-pod{min-width:0;flex:1 1 0;padding:14px 12px}
+body.portrait .res-pod.solo{flex:none;min-width:420px}
+body.portrait .res-pod.champ{transform:none !important}
+body.portrait .res-pod span{font-size:30px;text-align:center}
+body.portrait .res-rounds,body.portrait .night-log{max-width:100%;flex-wrap:wrap;justify-content:center}
+body.portrait .night-tally{flex-wrap:wrap;justify-content:center;border-radius:26px;gap:8px 18px}
+body.portrait .res-actions{flex-direction:column;align-items:stretch;width:100%;z-index:3}
+body.portrait .scene.how{gap:18px}
+body.portrait .how-title{font-size:56px;text-align:center}
+body.portrait .how-grid{grid-template-columns:1fr;gap:12px}
+body.portrait .how-grid article{display:grid;grid-template-columns:54px 1fr;column-gap:14px;padding:12px 18px;align-items:center}
+body.portrait .how-grid article>.ico{grid-row:1/3}
+body.portrait .how-grid h3{font-size:27px;margin:0}
+body.portrait .how-grid p{font-size:22px;line-height:1.25}
+body.portrait .legal{font-size:15px}
+
+/* ---------- pop-up cards ---------- */
+/* announcement cards are drawn on a wider canvas and scaled down together */
+body.portrait .bcard-body{width:calc(var(--gw) / var(--cs));transform:scale(var(--cs));--cs:.66}
+body.portrait .bcard-panel .bcard-body,body.portrait .bcard-confirm .bcard-body,body.portrait .bcard-choose .bcard-body,body.portrait .bcard-pp .bcard-body{width:var(--gw);transform:none}
+body.portrait .bcard-body > *{max-width:100%}
+body.portrait .banner-card{width:100%}
+body.portrait .banner-card b,body.portrait .rc-title,body.portrait .buzz-card b,body.portrait .steal-card b,body.portrait .award-card b{white-space:normal;text-align:center;overflow-wrap:anywhere}
+body.portrait .panel-card,body.portrait .card-confirm{width:calc(var(--gw) - 48px);padding:34px 28px;gap:20px}
+body.portrait .panel-card h2,body.portrait .card-confirm h2{font-size:48px}
+body.portrait .card-confirm p{font-size:30px;line-height:1.35}
+body.portrait .panel-card .row,body.portrait .card-confirm .row{flex-direction:column;align-items:stretch;width:100%}
+body.portrait .seg{flex-wrap:wrap}
+body.portrait .seg button{flex:1 1 40%;min-height:var(--tap);padding:8px;font-size:25px}
+body.portrait .gate input{height:max(96px,var(--tap));font-size:max(40px,calc(16px / var(--s)))}
+body.portrait .pp-card{padding:40px 30px;width:calc(var(--gw) - 48px)}
+body.portrait .pp-card b{font-size:72px}
+body.portrait .pp-card .btn{min-width:0;flex:1 1 40%;padding:20px;min-height:var(--tap)}
+
+/* ---------- small screens held sideways: controls still at least 44 real pixels ---------- */
+body.small-wide .game-tile,body.small-wide .mega{min-height:var(--tap)}
+body.small-wide .home .home-logo{width:420px;margin-bottom:12px}
+body.small-wide .tool{min-width:var(--tap);min-height:var(--tap);justify-content:center}
+body.small-wide .back-btn{width:var(--tap);height:var(--tap)}
+body.small-wide .host-dock .dbtn,body.small-wide .tv-answer input,body.small-wide .mode-seg button,body.small-wide .btn,body.small-wide .seg button{min-height:var(--tap)}
+body.small-wide .tpick button,body.small-wide .oi .mv{min-width:var(--tap);min-height:min(var(--tap),72px)}
+body.small-wide .tv-answer input{font-size:calc(16px / var(--s))}
+body.portrait .host-dock .tv-answer .dbtn{min-height:max(84px,var(--tap));height:auto;font-size:27px}
+body.portrait .lower-third .dbtn.big{flex:1 0 100%;justify-content:center;min-height:max(90px,var(--tap));margin:0 0 4px 16px;font-size:30px}
+body.portrait .arcade .lower-third{flex-wrap:wrap}
+body.portrait .quiz .lower-third{flex-wrap:nowrap}
+
+/* ---------- fixes found by looking at every screen ---------- */
+body.portrait .fm-clock .clock{width:220px;height:220px}
+body.portrait .res-title{white-space:normal}
+body.portrait .emoji-result,body.portrait .carol-title{animation:none}
+body.portrait .carol-title{left:5%;transform:none}
+body.portrait .lower-third .dbtn.big{margin:0 0 0 16px;flex:1 1 calc(100% - 16px)}
+body.portrait .arcade:not(.quiz) .lower-third{flex-direction:column;align-items:stretch}
+body.portrait .arcade:not(.quiz) .lower-third .lt-left{flex:none;height:auto}
+body.portrait .arcade:not(.quiz) .lower-third .dbtn.big{flex:none}
+body.portrait .panel-card{max-height:calc(var(--gh) - 40px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+body.portrait .panel-card:not(.gate) .row{position:sticky;bottom:-34px;margin:0 -28px -34px;padding:14px 28px 24px;width:auto;flex-direction:row;background:#0a1d45}
+body.portrait .panel-card:not(.gate) .row .btn{flex:1;padding:8px 10px;font-size:26px}
+body.portrait .how-grid{flex:1 1 0 !important;min-height:0;overflow-y:auto}
+body.portrait .how .legal{max-height:120px;overflow-y:auto;font-size:14px;line-height:1.3}
+body.portrait .lobby .lobby-grid .team-pod{min-width:0}
+/* short upright screens (small phones, Safari with its bars showing): score bar shares the row with the home button */
+body.short .scene{gap:13px}
+body.short .scene:has(.scorebar),body.short .scene.fast{padding-top:calc(14px + env(safe-area-inset-top) / var(--s))}
+body.short .scorebar{margin-left:calc(var(--tap) + 12px);height:max(116px,var(--tap));grid-template-columns:1fr 100px 1fr;gap:8px}
+body.short .back-btn{top:calc(16px + env(safe-area-inset-top) / var(--s))}
+body.short .pod{padding:6px 8px}
+body.short .pod-name{font-size:25px}
+body.short .pod-score{height:52px;min-width:100px}
+body.short .pod-score span{font-size:42px}
+body.short .bank-pod b{font-size:38px}
+body.short .bank-pod em{font-size:16px}
+body.short .qbar{min-height:96px;padding:8px}
+body.short .qbar h2,body.short .qbar h2.long{font-size:33px}
+body.short .board-shell{min-height:0}
+body.short .board-chrome{padding:10px}
+body.short .board{padding:8px;gap:8px}
+body.short .scene .lower-third{min-height:92px;padding-top:6px;padding-bottom:6px}
+body.short .lt-left p{font-size:26px}
+body.short .host-dock,body.short .host-dock.wide{padding:10px;gap:10px}
+body.short .fast .fm-board-wrap,body.short .fm-center{margin-top:calc(var(--tap) + 12px)}
+body.short .ac-card{min-height:150px;padding:14px 118px 14px 20px}
+body.short .ac-card h2,body.short .quiz .ac-card h2{font-size:37px}
+body.short .ac-clock{right:16px;bottom:auto;top:50%;transform:translateY(-50%)}
+body.short .ac-choices,body.short .ac-choices.ff,body.short .ac-choices.two{gap:10px;grid-auto-rows:minmax(var(--tap),130px)}
+body.short .tpick{padding:4px 12px}
+body.short .lobby .lobby-head h1{font-size:46px}
+body.short .lobby .join-card .qr{width:230px;height:230px}
+body.short .team-name{font-size:28px;min-height:var(--tap)}
+body.short .lobby .join-card .kicker,body.short .pod-size{display:none}
+body.short .qr.small{width:96px;height:96px}
+body.short .scene.results{gap:12px}
+body.short .results .trophy{display:none}
+body.short .res-title{font-size:62px}
+body.short .btn.xl{min-height:var(--tap);font-size:32px;padding:10px 30px}
+body.short .home .home-logo{width:min(78%,560px)}
+body.short .game-grid,body.short .home .home-btns,body.short .home .mega-row{gap:12px}
+
+/* ---------- phone held sideways: board tightened so the control strip gets full-size buttons ---------- */
+body.small-wide .scorebar{top:8px;height:106px}
+body.small-wide .pod-score{height:74px}
+body.small-wide .pod-score span{font-size:60px}
+body.small-wide .bank-pod b{font-size:52px}
+body.small-wide .qbar{top:122px;height:82px}
+body.small-wide .board-shell{top:212px;height:438px}
+body.small-wide .scene .lower-third{top:660px;height:84px}
+body.small-wide .lt-left p{font-size:32px}
+body.small-wide .host-dock,body.small-wide .host-dock.wide{bottom:6px;height:auto;min-height:0;padding:8px 14px;max-width:calc(100% - 20px);flex-wrap:nowrap}
+body.small-wide .host-dock .dbtn{height:auto;min-height:calc(var(--tap) - 4px + 4px);font-size:28px;padding:0 24px;white-space:nowrap}
+body.small-wide .dbtn.mic{width:var(--tap) !important;padding:0 !important}
+body.small-wide .tv-answer{padding:0 4px}
+body.small-wide .dock-label{display:none}
+body.small-wide .carol-stage,body.small-wide .emoji-stage,body.small-wide .order-stage{top:120px}
+body.small-wide .ac-card{top:122px;height:190px}
+body.small-wide .ac-choices{top:326px;gap:16px}
+body.small-wide .arcade:not(.quiz) .lower-third{top:640px;height:calc(var(--tap) + 20px)}
+body.small-wide .lower-third .dbtn.big{height:var(--tap);font-size:30px}
+body.small-wide .tpick em{max-width:150px}
+body.small-wide .tpick button{height:var(--tap);min-height:var(--tap);width:var(--tap)}
+body.small-wide .order-list.live{top:66px;gap:6px}
+body.small-wide .order-list.live .oi{height:calc(var(--tap) + 6px);border-width:2px}
+body.small-wide .order-stage:has(.live) .order-locks{display:none}
+body.small-wide .oi .mv{width:var(--tap);height:var(--tap);min-height:var(--tap)}
+body.small-wide .fm-team button{min-height:var(--tap)}
+body.small-wide .fast .fm-board-wrap,body.small-wide .fm-center{top:24px}
+body.small-wide .gate input{height:var(--tap);font-size:calc(17px / var(--s))}
+body.small-wide .team-name{min-height:var(--tap)}
+body.small-wide .panel-card{padding:18px 40px;gap:8px;max-height:100%;overflow-y:auto}
+body.small-wide .panel-card h2{font-size:38px}
+body.small-wide .panel-card label{gap:4px;font-size:18px}
+body.small-wide .seg{padding:2px}
+body.small-wide .seg button{padding:0 6px}
+body.small-wide .seg-note{display:none}
+
+/* ---------- tablets sideways and everything larger: same 44 px rule ---------- */
+body:not(.portrait):not(.small-wide) .host-dock .dbtn,body:not(.portrait):not(.small-wide) .tv-answer input{min-height:min(var(--tap),72px)}
+body:not(.portrait):not(.small-wide) .dbtn.mic,body:not(.portrait):not(.small-wide) .tool,body:not(.portrait):not(.small-wide) .oi .mv{min-width:min(var(--tap),72px);min-height:min(var(--tap),72px)}
+body:not(.portrait):not(.small-wide) .tpick button{min-width:min(var(--tap),72px);min-height:min(var(--tap),72px)}
+body:not(.portrait):not(.small-wide) .host-dock.wide{padding:6px 14px;bottom:8px}
+body.portrait .panel-card{scroll-padding-bottom:calc(var(--tap) + 70px)}
+body:not(.portrait):not(.small-wide) .mode-seg button,body:not(.portrait):not(.small-wide) .btn.mic-check,body:not(.portrait):not(.small-wide) .team-name{min-height:min(var(--tap),64px)}
+body.portrait .pod,body.portrait .bank-pod{height:100%}
+body.portrait .pod-score{height:62px}
+body.portrait .pod-name{line-height:1.15}
+body.portrait .buzz-flag{left:0;right:0;bottom:-24px;margin:0 auto;width:max-content;max-width:calc(100% + 20px);z-index:6}
+body.short .pod-score{height:50px}
+/* sideways phone: lobby and order list fit */
+body.small-wide .lobby .lobby-grid,body.small-wide .lobby .team-pod,body.small-wide .lobby .join-card{height:400px}
+body.small-wide .lobby .join-card .qr{width:250px;height:250px}
+body.small-wide .lobby-head .kicker{display:none}
+body.small-wide .lobby .lobby-head h1{font-size:52px}
+body.small-wide .lobby{padding-top:14px}
+body.small-wide .lobby .lobby-grid{margin-top:8px}
+body.small-wide .lobby-foot{bottom:12px}
+body.small-wide .start-wrap{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:860px}
+body.small-wide .start-warn{flex:1 1 100%;max-width:none}
+body.small-wide .host-qr{padding:6px 16px 6px 6px;max-width:560px}
+body.small-wide .host-qr .qr.small{width:110px;height:110px}
+body.small-wide .order-stage:has(.live) .emoji-cat{display:none}
+body.small-wide .order-list.live{top:10px}
+/* announcement cards: centre the wide canvas (a grid would push its overflow to the right) */
+body.portrait .bcard:not(.bcard-panel):not(.bcard-confirm):not(.bcard-choose):not(.bcard-pp) .bcard-body{position:absolute;left:50%;top:50%;width:1150px;margin-left:-575px;transform:translateY(-50%) scale(calc(.64 * var(--gwn) / 760))}
+body.portrait .bcard.bcard-vs .bcard-body{width:1600px;margin-left:-800px;height:900px;transform:translateY(-50%) scale(calc(.47 * var(--gwn) / 760))}
+body.portrait .bcard-body .alarm{max-width:none}
+body.portrait .rc-title{font-size:96px}
+body.portrait .steal-card,body.portrait .award-card,body.portrait .buzz-card{max-width:1100px}
+body.portrait .bcard.bcard-vs .bcard-body{display:block}
+body.portrait .bcard.bcard-vs .vs-card{width:1600px;max-width:none;height:900px;position:relative;margin:0}
+body.portrait .steal-card b{font-size:190px}
+body.portrait .steal-card small{max-width:1050px;white-space:normal;text-align:center}
+body.portrait .bcard.bcard-vs .bcard-body{width:1600px !important;margin-left:-800px !important;transform:translateY(-50%) scale(calc(.47 * var(--gwn) / 760)) !important}

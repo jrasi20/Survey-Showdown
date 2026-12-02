@@ -1,12 +1,12 @@
 // Christmas Bible Survey Showdown: TV / HOST SCREEN
 // The TV is a 1600x900 broadcast stage scaled to fit. Phones join by QR:
 // players get team buzzers, the host gets a private answer remote.
-import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, EMOJI_PUZZLES, FACT_FICTION, WHO_AM_I, VERSES, ORDER_SETS, ODD_ONE_OUT, ZOOM_PICS, shuffle } from "./data.js?v=18";
-import { audio } from "./audio.js?v=18";
-import { startSnow, confetti, confettiRain, countUp } from "./fx.js?v=18";
-import { Room, joinUrl } from "./net.js?v=18";
-import { matchAnswer, answerScore, coverage } from "./match.js?v=18";
-import { dragSort } from "./dragsort.js?v=18";
+import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, EMOJI_PUZZLES, FACT_FICTION, WHO_AM_I, VERSES, ORDER_SETS, ODD_ONE_OUT, ZOOM_PICS, shuffle } from "./data.js?v=21";
+import { audio } from "./audio.js?v=21";
+import { startSnow, confetti, confettiRain, countUp } from "./fx.js?v=21";
+import { Room, joinUrl } from "./net.js?v=21";
+import { matchAnswer, answerScore, coverage } from "./match.js?v=21";
+import { dragSort } from "./dragsort.js?v=21";
 
 /* ================= state ================= */
 const store = {
@@ -30,11 +30,28 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
 /* ================= 16:9 stage scaling ================= */
 function fit() {
-  const s = Math.min(innerWidth / 1600, innerHeight / 900);
-  document.documentElement.style.setProperty("--s", s);
-  document.body.classList.toggle("portrait-phone", innerHeight > innerWidth && innerWidth < 700);
+  // an on-screen keyboard makes the page shorter but not narrower: keep the layout still while someone types
+  if (document.activeElement?.tagName === "INPUT" && innerWidth === fit.w && innerHeight < fit.h) return;
+  const W = fit.w = innerWidth, H = fit.h = innerHeight, root = document.documentElement.style;
+  // upright screens get their own tall game area (at least 1350 high); everything else is the 1600x900 board
+  const portrait = H > W * 1.05, gw = portrait ? Math.max(760, 1350 * W / H) : 1600;
+  const s = portrait ? W / gw : Math.min(W / 1600, H / 900), gh = portrait ? H / s : 900;
+  root.setProperty("--s", s);
+  root.setProperty("--gw", gw + "px");
+  root.setProperty("--gwn", gw);
+  root.setProperty("--gh", gh + "px");
+  root.setProperty("--tap", Math.ceil(44.5 / s) + "px");                        // a comfortable finger target, in stage units
+  // the stage fills the whole window (lights, sparkles and cards reach every edge on any screen shape)
+  root.setProperty("--sw", Math.ceil(W / s) + "px");
+  root.setProperty("--sh", Math.ceil(H / s) + "px");
+  root.setProperty("--ex", Math.max(0, (W / s - gw) / 2) + "px");               // extra room left/right of the game area
+  root.setProperty("--ey", Math.max(0, (H / s - gh) / 2) + "px");               // extra room above/below
+  document.body.classList.toggle("portrait", portrait);
+  document.body.classList.toggle("short", portrait && gh < 1480);
+  document.body.classList.toggle("small-wide", !portrait && s < 0.62);
 }
 addEventListener("resize", fit); fit();
+addEventListener("focusout", () => setTimeout(fit, 250));
 
 /* ================= icons ================= */
 const I = {
@@ -85,9 +102,65 @@ function render() {
   screens[screen].render();
   // entrance animations play once per screen/round, never on ordinary updates
   if (freshScene) { stage.querySelector(".scene")?.classList.add("enter"); freshScene = false; }
+  saveGame();
   syncPhones();
 }
 const IN_GAME = ["survey", "fast", "arcade", "carol", "emoji", "quiz", "order"];
+
+/* ================= surviving a refresh =================
+   The running game is copied into this tab's storage on every redraw. If the page reloads, the room
+   reopens with the same code (phones rejoin by themselves) and the host is offered "Continue the game".
+   A round that was under way restarts; finished rounds and scores are kept. */
+let savedGame = null;                        // what was found after a reload, until the host decides
+const GAME_KEY = "css-game", GAME_MAX_AGE = 3 * 3600e3;
+const plain = o => JSON.parse(JSON.stringify(o ?? null, (k, v) => k.startsWith("_") || k === "clip" || v instanceof Set ? undefined : v));
+function saveGame() {
+  if (savedGame || screen === "cover") return;                     // still deciding / not in the game yet
+  try {
+    if (screen === "results" && GN) return sessionStorage.setItem(GAME_KEY, JSON.stringify({ at: Date.now(), screen, GN: plain(GN), data: plain(R) }));
+    if (!IN_GAME.includes(screen)) return sessionStorage.removeItem(GAME_KEY);
+    const data = { survey: () => G, fast: () => F, arcade: () => A, carol: () => C, emoji: () => E, quiz: () => Q, order: () => O }[screen]();
+    sessionStorage.setItem(GAME_KEY, JSON.stringify({ at: Date.now(), screen, GN: plain(GN), data: plain(data) }));
+  } catch {}
+}
+function loadGame() {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(GAME_KEY));
+    return v?.data && Date.now() - v.at < GAME_MAX_AGE ? v : null;
+  } catch { return null; }
+}
+const savedName = v => v.GN ? "Game Night" : ({ survey: "Survey Showdown", fast: "Fast Money", arcade: "Bible Challenge", carol: "Name That Carol", order: "Put It in Order" })[v.screen] || gameName(v.data.kind);
+function offerResume() {
+  card(`<div class="card-confirm"><h2>Welcome back!</h2><p>Your game of <b>${esc(savedName(savedGame))}</b> is saved, and players' phones reconnect by themselves.</p>
+    <div class="row"><button class="btn gold xl" data-act="resumeSaved">Continue the game</button><button class="btn ghost" data-act="dropSaved">Start over</button></div></div>`, "confirm", 0);
+}
+function resumeGame(v) {
+  const d = v.data;
+  keepAwake();
+  GN = v.GN;
+  if (v.screen === "results") return go("results", d);
+  if (v.screen === "survey") {
+    G = { ...d, fresh: new Set(), leaving: false, pending: false, msg: "" };
+    if (!["award", "reveal", "roundEnd"].includes(G.stage)) return beginRound(true);   // round in progress: play it again
+    G.stage = "roundEnd"; return go("survey");                                          // already scored: just move on from here
+  }
+  if (v.screen === "fast") {
+    F = { ...d, wrapping: false };
+    if (F.phase === "p1") Object.assign(F, { phase: "intro", ans: [[], []], pick: [[], []] });
+    if (F.phase === "p2") { F.phase = "rev1"; F.ans[1] = []; F.pick[1] = []; }
+    go("fast");
+    if (F.won && F.phase === "rev2") setTimeout(() => { if (screen === "fast") fmFinish(); }, 800);
+    return;
+  }
+  if (v.screen === "arcade") { A = d; go("arcade"); if (A.picked === null) setTimer(S.settings.timer || 0, () => arcadeAct("arcPick", -1)); return; }
+  const done = d.stage === "reveal";                                                   // answer already shown: host presses Next
+  if (v.screen === "carol") { C = { ...d, clip: { stop() {}, play() {}, pause() {}, elapsed: () => 0 } }; go("carol"); if (!done) carolRound(); return; }
+  if (v.screen === "emoji") { E = d; go("emoji"); if (!done) emojiRound(); return; }
+  if (v.screen === "quiz") { Q = d; go("quiz"); if (!done) quizRound(); return; }
+  if (v.screen === "order") { O = d; go("order"); if (!done) orderRound(); }
+}
+addEventListener("pagehide", () => { saveGame(); room?.release(); });
+addEventListener("pageshow", e => { if (e.persisted) location.reload(); });            // came back from the browser's page cache
 addEventListener("popstate", () => {
   if (IN_GAME.includes(screen)) {
     history.pushState({ screen }, "");            // stay; ask first
@@ -224,6 +297,7 @@ const teamRoster = t => roster.filter(p => p.team === t && !p.away);      // who
 const teamSeats = t => roster.filter(p => p.team === t);                   // incl. phones asleep for a moment
 const remoteOn = () => !!room?.hostRemote;
 
+const micOk = {};                      // pid -> mic test result from the lobby
 function onPhone(m, pid) {
   if (m.t === "hello") { syncPhones(); if (m.role === "host") { audio.play("star"); if (screen !== "lobby") render(); } return; }
   if (screen === "emoji" && E) {
@@ -236,6 +310,7 @@ function onPhone(m, pid) {
     if (m.t === "buzz" && me && me.team !== null) return carolBuzz(me.team, pid);
     if (m.t === "answer" && me && C.stage === "answer" && C.buzz === me.team && (!C.buzzPid || C.buzzPid === pid)) return carolGuess(String(m.text || "").slice(0, 60), (m.alts || []).slice(0, 4).map(String));
   }
+  if (m.t === "mic") { micOk[pid] = !!m.ok; if (screen === "lobby") render(); return; }
   if (m.t === "pick" && screen === "quiz" && Q) return quizPick(pid, +m.i);
   if (m.t === "order" && screen === "order" && O) { const me = roster.find(p => p.pid === pid); if (me && (me.team === 0 || me.team === 1)) orderSubmit(me.team, (m.v || []).map(Number), me); return; }
   if (m.t === "buzz" && screen === "survey" && G?.stage === "faceoff") {
@@ -315,7 +390,10 @@ actions.enterGame = () => {
   document.getElementById("cover").hidden = true;
   confetti(60, { x: 0.5, y: 0.8 });
   go("home");
+  if (savedGame) offerResume();
 };
+actions.resumeSaved = () => { const v = savedGame; savedGame = null; closeCard(true); if (v) resumeGame(v); };
+actions.dropSaved = () => { savedGame = null; closeCard(); saveGame(); };
 
 screens.home = {
   enter() { document.getElementById("cover").hidden = true; audio.music("menu", { restart: true }); },
@@ -402,7 +480,7 @@ screens.lobby = {
         ${[0, 1].map(t => { const here = teamRoster(t).length, away = teamSeats(t).length - here; return `<section class="team-pod t${t}">
           <span class="pod-label">Team ${t + 1}${pm ? ` · ${here} ready${away ? ` · ${away} reconnecting` : ""}` : ""}</span>
           <input class="team-name" data-team="${t}" value="${esc(S.teams[t].name)}" maxlength="18" spellcheck="false" aria-label="Team ${t + 1} name">
-          ${pm ? `<div class="pod-players">${teamSeats(t).map(p => { const isNew = !seenChips.has(p.pid + t); seenChips.add(p.pid + t); return `<span class="chip ${isNew ? "pop-in" : ""} ${p.away ? "away" : ""}" title="${p.away ? "Phone asleep. Will reconnect" : "Ready"}">${p.away ? "" : "✓ "}${esc(p.name)}${p.away ? " · reconnecting" : ""}</span>`; }).join("") || `<span class="pod-empty">Players join by scanning the code</span>`}</div>
+          ${pm ? `<div class="pod-players">${teamSeats(t).map(p => { const isNew = !seenChips.has(p.pid + t); seenChips.add(p.pid + t); return `<span class="chip ${isNew ? "pop-in" : ""} ${p.away ? "away" : ""}" title="${p.away ? "Phone asleep. Will reconnect" : "Ready"}">${p.away ? "" : "✓ "}${esc(p.name)}${p.away ? " · reconnecting" : ""}${micOk[p.pid] === true ? ` <i class="mic-ok" title="Mic works">🎤</i>` : micOk[p.pid] === false ? ` <i class="mic-no" title="Mic off: typing works">⌨</i>` : ""}</span>`; }).join("") || `<span class="pod-empty">Players join by scanning the code</span>`}</div>
           <small class="pod-size ${here > 5 ? "warn" : ""}">${here > 5 ? "Big team! Turns take a little longer" : "Best with 1 to 5 players"}</small>`
           : `<p class="pod-empty">Players sit together and shout answers. The host taps the buttons on this screen.</p>`}
         </section>`; }).join("")}
@@ -419,7 +497,7 @@ screens.lobby = {
           <div><b>${remoteOn() ? `${icon("key")} Host remote connected` : `${icon("key")} Host: scan for your secret answer remote`}</b>
           <small>${remoteOn() ? "Answers stay on your phone. The TV shows only the show." : "Optional. Without it, the host taps answers on this screen."}</small></div>
         </div>
-        <div class="start-wrap">${waiting.length ? `<small class="start-warn">${waiting.map(t => esc(tName(t))).join(" and ")} ${waiting.length > 1 ? "have" : "has"} no phones yet. The host will tap for ${waiting.length > 1 ? "them" : "that team"}.</small>` : ""}
+        <div class="start-wrap"><button class="btn ghost mic-check" data-act="tvMicTest">${icon("mic")} ${tvMic === "ok" ? "This screen's mic works ✓" : "Test this screen's mic"}</button>${waiting.length ? `<small class="start-warn">${waiting.map(t => esc(tName(t))).join(" and ")} ${waiting.length > 1 ? "have" : "has"} no phones yet. The host will tap for ${waiting.length > 1 ? "them" : "that team"}.</small>` : ""}
           <button class="btn gold xl pulse" data-act="startGame">${icon("play")} ${waiting.length ? "Start anyway" : "Start the show"}</button></div>
       </footer>
       ${cornerTools()}
@@ -432,6 +510,28 @@ function qrSvg(text) {
   const q = window.qrcode(0, "M"); q.addData(text); q.make();
   return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
 }
+/* the TV / laptop's own mic, checked before the game */
+let tvMic = "";
+actions.tvMicTest = () => {
+  if (!SR) { card(`<div class="banner-card"><b>Voice typing instead</b><small>${esc(dictationTip())}</small></div>`, "banner", 4500); return; }
+  const r = new SR(); r.lang = "en-US"; r.interimResults = true; let ok = false, failed = false;
+  card(`<div class="banner-card"><b>🎤 Say “Merry Christmas!”</b><small>Listening…</small></div>`, "banner", 0);
+  r.onresult = ev => {
+    const t = ev.results[ev.results.length - 1][0].transcript.trim();
+    if (!t || ok) return;
+    ok = true; tvMic = "ok"; try { r.stop(); } catch {}
+    audio.play("chime");
+    card(`<div class="banner-card"><b>✓ This mic works!</b><small>We heard: “${esc(t.slice(0, 40))}”</small></div>`, "banner", 2600); render();
+  };
+  r.onerror = e => {
+    failed = true;
+    const blocked = ["not-allowed", "service-not-allowed"].includes(e.error);
+    card(`<div class="banner-card hot"><b>${blocked ? "The mic is blocked" : "Mic problem"}</b><small>${blocked ? "Click the icon next to the web address → Microphone → Allow, then test again. Typing always works." : "Check a microphone is connected, then test again."}</small></div>`, "banner", 5000);
+  };
+  r.onend = () => { if (!ok && !failed) card(`<div class="banner-card"><b>Didn't hear anything</b><small>Tap the button and speak right away.</small></div>`, "banner", 2600); };
+  try { r.start(); } catch {}
+  setTimeout(() => { try { r.stop(); } catch {} }, 6000);
+};
 actions.setPlay = v => { S.settings.play = v === "screen" ? "screen" : "phones"; save(); audio.play("pop"); render(); };
 const phoneMode = () => S.settings.play !== "screen";
 /* teams with nobody present on a phone (only matters in phone mode) */
@@ -690,8 +790,13 @@ document.addEventListener("submit", e => {
   tvSubmit(v);
   const fresh = document.getElementById("tvAnswer"); if (fresh) fresh.value = "";
 });
+/* which question is open right now: a mic result for an older question must never answer a newer one */
+const answerToken = () => [screen, G?.ri, G?.stage, G?.strikes, F?.phase, F?.qi, C?.i, C?.buzz, E?.i, E?.buzz].join("|");
+let micSid = 0;
+function stopMic() { micSid++; if (listening) { listening = false; try { recog?.stop(); } catch {} } }
 function tvSubmit(v, alts = []) {
   if (!String(v).trim()) return;
+  stopMic();                         // Lock in pressed (or the mic finished): this recording is used up
   if (screen === "survey" && G) { const a = answerer(); submitAnswer(v, a?.pid ? roster.find(p => p.pid === a.pid) : null, alts); }
   else if (screen === "fast" && F) fmSubmit(v, null, alts);
   else if (screen === "carol" && C) carolGuess(v, alts);
@@ -714,12 +819,12 @@ function listenTV() {
   if (!ok) return;
   if (listening) { try { recog?.stop(); } catch {} return; }
   recog = new SR(); recog.lang = "en-US"; recog.interimResults = true; recog.maxAlternatives = 3;
-  let done = false;
+  const sid = ++micSid, tok = answerToken();
   recog.onresult = ev => {
-    if (done) return;
+    if (sid !== micSid || answerToken() !== tok) return;          // already answered by hand, or the question moved on
     const r = ev.results[ev.results.length - 1], text = r[0].transcript;
     const box = document.getElementById("tvAnswer"); if (box) box.value = text;
-    if (r.isFinal) { done = true; listening = false; try { recog.stop(); } catch {} tvSubmit(text, [...r].slice(1).map(x => x.transcript)); }
+    if (r.isFinal) tvSubmit(text, [...r].slice(1).map(x => x.transcript));
   };
   recog.onend = () => { listening = false; if (screen === "survey" || screen === "fast") render(); };
   recog.onerror = () => { listening = false; };
@@ -933,6 +1038,7 @@ function finishSurvey() {
    FAST MONEY (host taps what each player said)
    ========================================================= */
 let F = null;
+const FM_SECS = [30, 35];              // player 1, player 2 (speaking an answer takes a few seconds)
 /* Open-answer Fast Money: the player TYPES or SAYS each answer (their phone, or the TV box).
    Nothing about the survey is shown until the big reveal. Host remote can correct a match. */
 function startFast(team = 0) {
@@ -973,7 +1079,7 @@ screens.fast = {
     if (ph === "intro") center = `<div class="fm-intro"><h1>FAST <span>MONEY</span></h1><p>Two players · five questions · type or say your answers · reach <b>200</b> together!</p>
       ${F.prev ? `<p class="fm-chase">${esc(tName(F.prev.team))} scored <b>${F.prev.total}</b>. ${esc(tName(F.team))}: reach 200 to win, or beat ${F.prev.total}!</p>`
         : `<div class="fm-team">${[0, 1].map(t => `<button class="${F.team === t ? "on" : ""} t${t}" data-act="act" data-v="fmTeam:${t}">${esc(tName(t))}</button>`).join("")}</div>`}
-      <div class="fm-who"><span>1 · ${esc(fmPlayer(0))} <em>20 sec</em></span><span>2 · ${esc(fmPlayer(1))} <em>25 sec</em></span></div>
+      <div class="fm-who"><span>1 · ${esc(fmPlayer(0))} <em>${FM_SECS[0]} sec</em></span><span>2 · ${esc(fmPlayer(1))} <em>${FM_SECS[1]} sec</em></span></div>
       <p class="small">${esc(fmPlayer(1))}: leave the room (or cover your ears) until it's your turn!</p></div>`;
     else if (fmLive()) center = `<div class="fm-live"><div class="fm-clock" id="clockSlot">${timerHTML()}</div>
       <div class="fm-q" key="${F.qi}"><small>${esc(fmPlayer(pl))} · Question ${F.qi + 1} of 5</small><h2>${esc(F.qs[F.qi].q)}</h2></div>
@@ -997,7 +1103,7 @@ screens.fast = {
 };
 function fmControls() {
   const ph = F.phase;
-  if (ph === "intro") return [{ a: "fmStart", v: 0, label: `Start ${fmPlayer(0)}: 20 seconds`, kind: "gold", main: true }];
+  if (ph === "intro") return [{ a: "fmStart", v: 0, label: `Start ${fmPlayer(0)}: ${FM_SECS[0]} seconds`, kind: "gold", main: true }];
   if (fmLive()) return [{ a: "fmPass", label: "Pass (come back later)", kind: "ghost" }];
   if (ph === "rev2" && F.wrapping) return [];                       // moving on by itself
   if (ph === "rev1" || ph === "rev2") {
@@ -1005,7 +1111,7 @@ function fmControls() {
     // host remote only: a separate, clearly-labelled step (it opens a panel on the host's phone)
     if (F.shown[p] > 0) out.push({ a: "fmFixMenu", label: "✎ Fix an answer's match", kind: "ghost", remoteOnly: true });
     if (F.shown[p] < 5) return [{ a: "fmReveal", label: `Reveal answer ${F.shown[p] + 1} ▶`, kind: "gold", main: true }, ...out];
-    if (ph === "rev1") return [{ a: "fmStart", v: 1, label: `Bring in ${fmPlayer(1)}: 25 seconds`, kind: "red", main: true }, ...out];
+    if (ph === "rev1") return [{ a: "fmStart", v: 1, label: `Bring in ${fmPlayer(1)}: ${FM_SECS[1]} seconds`, kind: "red", main: true }, ...out];
     const tops = (F.tops || 0) < 5 ? [{ a: "fmTops", label: "Reveal the top answers", kind: "ghost" }] : [];
     if (!F.prev) return [...tops, { a: "fmNextTeam", label: `${tName(1 - F.team)}'s turn ▶`, kind: "gold", main: true }, ...out];
     return [...tops, { a: "fmDone", label: "Final result ▶", kind: "gold", main: true }, ...out];
@@ -1033,13 +1139,16 @@ function fastAct(a, v) {
   if (a === "fmStart") {
     const pl = +v; F.phase = pl ? "p2" : "p1"; F.qi = 0; F.queue = [1, 2, 3, 4];
     audio.play("transition", { vol: 0.6 });
-    // "Player 1, you have 20 seconds…": the clock starts when the host finishes talking
-    const said = audio.voice(pl ? "vo-fm-player2" : "vo-fm-player1");
-    const wait = said ? Math.min(5000, audio.length(pl ? "vo-fm-player2" : "vo-fm-player1") * 1000 + 200) : 0;
-    Object.assign(T, { left: pl ? 25 : 20, max: pl ? 25 : 20 });
+    // "Player 1, you have 30 seconds…": the clock starts when the host finishes talking.
+    // (The older recordings say 20 / 25 seconds, so they only play once re-recorded files exist.)
+    const vo = pl ? "vo-fm-player2-35" : "vo-fm-player1-30", secs = FM_SECS[pl];
+    const said = audio.voice(vo);
+    if (!said) card(`<div class="banner-card"><small>${esc(fmPlayer(pl))}</small><b>${secs} seconds on the clock!</b></div>`, "banner", 1600);
+    const wait = said ? Math.min(5000, audio.length(vo) * 1000 + 200) : 1600;
+    Object.assign(T, { left: secs, max: secs });
     render();
     clearTimeout(F._go);
-    F._go = setTimeout(() => { if (screen === "fast" && fmLive()) setTimer(pl ? 25 : 20, () => fmEnd(false), true); }, wait);
+    F._go = setTimeout(() => { if (screen === "fast" && fmLive()) setTimer(secs, () => fmEnd(false), true); }, wait);
     return;
   }
   if (a === "fmPass" && fmLive()) {
@@ -1843,7 +1952,7 @@ screens.results = {
       ${rays()}
       <div class="trophy"><div class="trophy-glow"></div><img src="assets/trophy.jpg" alt=""></div>
       ${celebration()}
-      <h1 class="res-title">${[...R.title].map((ch, i) => ch === " " ? "<span class=sp> </span>" : `<span style="--i:${i}">${esc(ch)}</span>`).join("")}</h1>
+      <h1 class="res-title">${(i => R.title.split(" ").map(w => `<u>${[...w].map(ch => `<span style="--i:${i++}">${esc(ch)}</span>`).join("")}</u>`).join(" "))(0)}</h1>
       <p class="res-sub">${esc(R.sub)}</p>
       ${R.kind === "fast" && R.fmTeams ? `<div class="res-pods">${[0, 1].map(t => `<div class="res-pod t${t} ${R.winner === t ? "champ" : ""}">${R.winner === t ? icon("crown") : ""}<span>${esc(tName(t))}</span><b>${R.fmTeams[t]}</b></div>`).join("")}</div>`
         : R.kind === "fast" ? `<div class="res-pod solo ${R.won ? "champ" : ""}"><span>Fast Money total</span><b>${R.scores[0]}</b></div>` : `<div class="res-pods">${pods}</div>`}
@@ -2006,7 +2115,7 @@ function playerView(pid) {
     const set = orderNow();
     mode = "order"; answerNow = false;
     order = { rid: O.rid, stage: O.stage, items: O.mix.map(x => set.s[x]), locked: !!O.sub[me.team], title: set.t, right: O.stage === "reveal" ? set.s : null };
-    status = O.stage === "open" ? (O.sub[me.team] ? `${O.sub[me.team].name || "Your team"} locked in!` : "Tap the steps in order, then lock in") : O.stage === "reveal" ? "The right order is on the TV" : "Get ready…";
+    status = O.stage === "open" ? (O.sub[me.team] ? `${O.sub[me.team].name || "Your team"} locked in!` : "Drag the steps into order, then lock in") : O.stage === "reveal" ? "The right order is on the TV" : "Get ready…";
     tone = O.stage === "open" && !O.sub[me.team] ? "hot" : "idle";
   }
   if (screen === "carol") mode = "carol";
@@ -2040,9 +2149,11 @@ async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request(
 document.addEventListener("visibilitychange", () => { if (!document.hidden && wakeLock) keepAwake(); });
 
 /* boot */
+savedGame = loadGame();
 startSnow();
 history.replaceState({ screen: "cover" }, "");
 screen = "cover"; document.body.dataset.screen = "cover";
 document.getElementById("cover").hidden = false;
+if (Room.hasSaved()) ensureRoom();               // refreshed: reopen the same room right now so phones can rejoin
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js");
-window.__CSS = { S, get G() { return G; }, get F() { return F; }, get A() { return A; }, get room() { return room; }, get E() { return E; }, get Q() { return Q; }, get O() { return O; }, get GN() { return GN; }, get R() { return R; }, get roster() { return roster; }, get C() { return C; }, go, act };
+window.__CSS = { S, get G() { return G; }, get F() { return F; }, get A() { return A; }, get room() { return room; }, get E() { return E; }, get Q() { return Q; }, get O() { return O; }, get GN() { return GN; }, get R() { return R; }, get roster() { return roster; }, get C() { return C; }, go, act, render };

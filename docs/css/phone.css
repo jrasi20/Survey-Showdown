@@ -166,3 +166,37 @@ input:focus{border-color:var(--gold)}
 .ord-btn .mv{flex:none;width:38px;height:38px;border-radius:10px;font-size:15px;color:#fff;background:#ffffff1c;border:2px solid #ffffff33}
 .ord-btn .mv:disabled{opacity:.25}
 .ord-help{display:block;margin-top:4px;font:700 13px Inter;color:var(--gold2);text-transform:none;letter-spacing:0}
+/* v19: phone held sideways (short screen): compact so the buzzer, answers and all 4 order steps fit without scrolling */
+@media (max-height: 520px) and (orientation: landscape) {
+  .screen{gap:6px;padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(6px,env(safe-area-inset-bottom))}
+  .status{font-size:17px;min-height:0;margin:0}
+  .ans-q,.ans-q.small-q{font-size:15px;padding:5px 10px}
+  .ans-q.emoji{font-size:30px}
+  .buzzer{width:min(78vw,340px,48dvh);font-size:34px}
+  .ord-help{display:none}
+  .ord-list{gap:5px;margin:0}
+  .ord-btn{min-height:40px;padding:3px 10px;font-size:15px;box-shadow:0 3px 0 #04102a}
+  .ord-btn em{width:30px;height:30px;font-size:17px}
+  .ord-btn .mv{width:34px;height:30px}
+  .p-foot{gap:0;font-size:12px}
+  .p-foot .link{display:none}
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .p-top .me small{display:none}
+  .p-top .me b{font-size:17px;line-height:1.1}
+  .mini-score span{padding:2px 12px;font-size:17px;min-width:0}
+  .ord-btn{min-height:34px}
+  .buzzer{width:min(78vw,340px,44dvh)}
+}
+/* v19: lobby mic check */
+.mic-test{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px;border-radius:20px;background:#0005;border:2px solid #ffffff22}
+.mic-test.ok{border-color:#3df0a6;background:#0b4d3155}
+.mic-test.blocked{border-color:#ff8a95}
+.mt-title{font:800 21px Inter;margin:0}
+.mic-test.ok .mt-title{color:#8dffbd}
+.mt-heard{margin:0;font:700 16px Inter;color:#e6ecf8}
+.mt-help{text-align:left;font:600 15px/1.45 Inter;background:#0007;border-radius:14px;padding:10px 14px;width:100%}
+.mt-help ol{margin:6px 0 0;padding-left:20px}
+.mt-note{margin:0;font:600 13px Inter;color:#ffffffa0}
+.mic-btn.big{min-height:58px;padding:0 26px;font-size:19px;width:auto}
+.mic-test .mic-btn.big{flex:none;height:58px}

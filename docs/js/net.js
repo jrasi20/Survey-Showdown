@@ -45,6 +45,7 @@ export class Room {
     if (!peerLib()) { this.setStatus("unavailable"); return; }
     const saved = (() => { try { return JSON.parse(sessionStorage.getItem("css-room")); } catch { return null; } })();
     this.code = preferred || saved?.code || makeCode();
+    const resuming = !preferred && saved?.code;       // the TV page was refreshed: phones are waiting on THIS code
     this.key = saved?.key || makeKey();
     this.setStatus("connecting");
     const start = (code, tries) => {
@@ -58,13 +59,22 @@ export class Room {
       peer.on("connection", conn => this.attach(conn));
       peer.on("disconnected", () => { this.setStatus("reconnecting"); setTimeout(() => { try { peer.reconnect(); } catch {} }, 1500); });
       peer.on("error", err => {
-        if (err.type === "unavailable-id" && tries < 4) { peer.destroy(); start(makeCode(), tries + 1); return; }
+        if (err.type === "unavailable-id") {
+          peer.destroy();
+          // after a refresh the server can hold the old link for a little while: wait for our own code, never strand the phones on it
+          if (resuming && code === saved.code && tries < 40) { setTimeout(() => start(code, tries + 1), 1500); return; }
+          if (tries < 48) { start(makeCode(), tries + 1); return; }
+        }
         if (["network", "server-error", "socket-error", "socket-closed", "browser-incompatible"].includes(err.type)) this.setStatus("unavailable");
       });
     };
     start(this.code, 0);
   }
   setStatus(s) { this.status = s; this.onStatus?.(s); }
+  /** was a room open in this tab before the page reloaded? */
+  static hasSaved() { try { return !!JSON.parse(sessionStorage.getItem("css-room"))?.code; } catch { return false; } }
+  /** page is going away: hand the code back straight away so the reloaded page can take it */
+  release() { try { this.peer?.destroy(); } catch {} }
 
   attach(conn) {
     conn.on("data", raw => {

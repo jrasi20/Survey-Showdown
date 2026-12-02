@@ -891,3 +891,49 @@ body.gating #viewport{display:block!important;z-index:20}
 .home .home-logo{width:600px;margin:0 0 26px}
 .home .home-btns{gap:20px}
 .home .brand-corner{left:26px;top:20px;bottom:auto;width:104px;z-index:20}
+.chip .mic-ok,.chip .mic-no{font-style:normal;margin-left:6px}
+.btn.mic-check{padding:8px 18px;font-size:18px;min-height:0}
+.btn.mic-check .ico{width:20px;height:20px}
+/* v19 lobby: QR card same height as the team cards, address on one line */
+.lobby .join-card{height:440px;justify-content:center;overflow:hidden}
+.lobby .join-card .qr{width:300px;height:300px}
+.lobby .code-line{font-size:18px;white-space:nowrap}
+.lobby .code-line .code{font-size:30px}
+/* v19: stage = whole window; the 1600x900 game area sits in the middle, effects spill to every edge */
+#stage{width:var(--sw,1600px);height:var(--sh,900px)}
+#scene-root{inset:auto;left:50%;top:50%;width:1600px;height:900px;margin:-450px 0 0 -800px}
+.scene .rays{width:3200px;height:3200px;margin:-1600px 0 0 -1600px}
+.scene .bokeh{inset:-600px -800px}
+.scene .spot-l,.scene .spot-r{top:-700px;height:2400px}
+/* v19: upright screens show the tall poster (with its own banner at the bottom): the button sits over the town, clear of the banner */
+@media (orientation:portrait){.cover-cta{bottom:auto;top:54%;gap:8px}.cover-cta .btn{font-size:clamp(18px,4.4vw,30px);box-shadow:0 10px 30px #000c,0 0 40px #f5c45166}.cover-cta small{background:#0009;padding:4px 12px;border-radius:999px}}
+/* ---------- v19 game-show buttons: lit, chunky, with a real "press" ---------- */
+.host-dock.wide{padding:10px 18px;border-radius:22px;width:max-content;max-width:calc(100% - 220px);left:50%;right:auto;transform:translateX(-50%);
+  background:linear-gradient(180deg,#0d2152f2,#050f2af2);border:2px solid #f5c45155;box-shadow:0 -6px 30px #0008,inset 0 1px 0 #ffffff22}
+.host-dock .dock-label{padding:4px 10px;border-radius:8px;background:#ffffff12;color:var(--gold2);letter-spacing:.25em}
+.dbtn{position:relative;height:56px;padding:0 26px;border-radius:16px;font:700 22px Oswald,Inter,sans-serif;letter-spacing:.03em;text-transform:uppercase;
+  border:2px solid #ffffff55;box-shadow:0 6px 0 #00000088,0 10px 22px #0009,inset 0 2px 0 #ffffff55;transition:transform .08s,box-shadow .08s,filter .15s;overflow:hidden}
+.dbtn::after{content:"";position:absolute;left:8%;right:8%;top:3px;height:38%;border-radius:12px;background:linear-gradient(180deg,#ffffff55,#ffffff00);pointer-events:none}
+.dbtn:hover{filter:brightness(1.12)}
+.dbtn:active{transform:translateY(5px);box-shadow:0 1px 0 #00000088,0 4px 10px #0009,inset 0 2px 0 #ffffff33}
+.dbtn.gold{color:#3d2400;text-shadow:0 1px 0 #fff6;box-shadow:0 6px 0 #7a4c0c,0 0 26px #f5c45188,0 10px 22px #0009,inset 0 2px 0 #fff}
+.dbtn.gold:active{box-shadow:0 1px 0 #7a4c0c,0 0 18px #f5c45166,inset 0 2px 0 #fff}
+.dbtn.red,.dbtn.x,.dbtn.t0{box-shadow:0 6px 0 #5a0a14,0 10px 22px #0009,inset 0 2px 0 #ffffff66}
+.dbtn.t1{box-shadow:0 6px 0 #033d25,0 10px 22px #0009,inset 0 2px 0 #ffffff66}
+.dbtn.ghost{background:linear-gradient(180deg,#1b3878,#0b1f4f);color:var(--gold2)}
+.dbtn.mic{width:56px}
+.dbtn.mic::after{display:none}
+/* the main next-step button breathes so the host always knows what to press */
+.host-dock .dbtn.gold:last-child,.host-dock .dbtn.gold:only-of-type{animation:mainGlow 1.8s ease-in-out infinite}
+@keyframes mainGlow{50%{box-shadow:0 6px 0 #7a4c0c,0 0 44px #ffd86acc,0 10px 22px #0009,inset 0 2px 0 #fff}}
+.tpick button{box-shadow:0 4px 0 #7a4c0c,inset 0 2px 0 #fff}
+.tpick button:active{transform:translateY(3px);box-shadow:0 1px 0 #7a4c0c}
+.btn.xl{box-shadow:0 7px 0 #00000077,0 14px 30px #000a,inset 0 2px 0 #ffffff66}
+.btn.xl:active{transform:translateY(5px)}
+/* corner buttons + logo stay in the real screen corners on any screen shape */
+.corner-tools{top:calc(22px - var(--ey,0px));right:calc(26px - var(--ex,0px))}
+.back-btn{top:calc(22px - var(--ey,0px));left:calc(24px - var(--ex,0px))}
+.home .brand-corner{top:calc(20px - var(--ey,0px));left:calc(26px - var(--ex,0px))}
+.res-title u{display:inline-block;text-decoration:none;white-space:nowrap}
+/* gold labels with text on them: smooth gold (the metal texture's dark band looked like a line struck through the words) */
+.mode-seg button.on,.lt-tag,.fm-cell.top::after,.emoji-cat{background:linear-gradient(180deg,#fff3c4,#f7d470 45%,#dda63a)}

@@ -1,6 +1,6 @@
 // Phone controller: a player's team buzzer, or the host's secret answer remote.
-import { Client } from "./net.js?v=18";
-import { dragSort } from "./dragsort.js?v=18";
+import { Client } from "./net.js?v=21";
+import { dragSort } from "./dragsort.js?v=21";
 
 const $ = s => document.querySelector(s);
 const app = $("#app");
@@ -109,11 +109,54 @@ function renderPlayer() {
       <div class="mini-score"><span class="s0">${s.scores?.[0] ?? 0}</span><span class="s1">${s.scores?.[1] ?? 0}</span></div></header>
     <p class="status">${esc(s.status || (link === "connected" ? "Connected!" : "Connecting…"))}</p>
     ${s.q ? `<div class="ans-q small-q ${s.mode === "emoji" ? "emoji" : ""}">${esc(s.q)}</div>` : ""}
-    <div class="buzz-wrap">${btn}</div>
+    ${s.screen === "lobby" && team !== null && team !== undefined ? micTestHTML() : `<div class="buzz-wrap">${btn}</div>`}
     <footer class="p-foot">${linkLine()}<button class="link" id="sw">Switch team</button></footer>`;
+  $("#micTest")?.addEventListener("click", micTest);
   const bz = $("#bz");
   if (bz) bz.addEventListener("pointerdown", e => { e.preventDefault(); unlock(); bz.classList.add("hit"); vib(70); beep(330, 660, 0.15); client.send({ t: "buzz" }); }, { once: true });
   $("#sw").onclick = () => { store.set("team-" + code, null); client.team = null; state = { ...state, team: null }; renderTeam(); };
+}
+
+/* ---------- mic check before the game: one tap, say anything ---------- */
+let micState = store.get("mic", ""), micHeard = "";             // "" | listening | ok | blocked | none
+const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function micHelp() {
+  if (isIOS) return `<b>To turn the mic on (iPhone / iPad):</b><ol><li>Open the <b>Settings</b> app</li><li>Tap <b>${/CriOS/.test(navigator.userAgent) ? "Chrome" : "Safari"}</b> → <b>Microphone</b> → <b>Allow</b></li><li>Also check <b>General → Keyboard → Enable Dictation</b> is on</li><li>Come back and tap <b>Test my mic</b> again</li></ol>`;
+  if (/Android/i.test(navigator.userAgent)) return `<b>To turn the mic on (Android):</b><ol><li>Tap the <b>lock icon</b> next to the web address</li><li>Tap <b>Permissions → Microphone → Allow</b></li><li>Tap <b>Test my mic</b> again</li></ol>`;
+  return `<b>To turn the mic on:</b> click the icon next to the web address → <b>Microphone → Allow</b>, then test again.`;
+}
+function micTestHTML() {
+  const st = micState;
+  const title = st === "ok" ? "✓ Your mic works!" : st === "listening" ? "Listening… say “Merry Christmas!”" : st === "blocked" ? "The mic is turned off for this browser" : st === "none" ? "This browser can't listen" : "Check your mic before the game";
+  return `<div class="mic-test ${st}">
+    <p class="mt-title">${title}</p>
+    ${st === "ok" && micHeard ? `<p class="mt-heard">We heard: “${esc(micHeard)}”</p>` : ""}
+    ${st === "blocked" ? `<div class="mt-help">${micHelp()}</div>` : ""}
+    ${st === "none" ? `<div class="mt-help">You can still use your keyboard's 🎤 to talk, or just type your answers.</div>` : ""}
+    ${st !== "listening" ? `<button class="mic-btn big" id="micTest">🎤 ${st === "ok" ? "Test again" : "Test my mic"}</button>` : ""}
+    <p class="mt-note">Optional. Typing answers always works.</p></div>`;
+}
+function micTest() {
+  unlock();
+  if (!SR) { micState = "none"; store.set("mic", "none"); client.send({ t: "mic", ok: false }); return render(); }
+  const r = new SR(); r.lang = "en-US"; r.interimResults = true;
+  let heard = false;
+  r.onresult = ev => {
+    const t = ev.results[ev.results.length - 1][0].transcript;
+    if (!t.trim() || heard) return;
+    heard = true; micHeard = t.trim().slice(0, 40); micState = "ok"; store.set("mic", "ok");
+    try { r.stop(); } catch {}
+    client.send({ t: "mic", ok: true }); vib([40, 30, 40]); render();
+  };
+  r.onerror = e => {
+    if (["not-allowed", "service-not-allowed"].includes(e.error)) { micState = "blocked"; store.set("mic", "blocked"); client.send({ t: "mic", ok: false }); }
+    else if (!heard) micState = "";
+    render();
+  };
+  r.onend = () => { if (micState === "listening") { micState = ""; toast("We didn't hear anything. Tap Test my mic and speak right away."); render(); } };
+  micState = "listening"; render();
+  try { r.start(); } catch { micState = ""; render(); }
+  setTimeout(() => { if (micState === "listening") { try { r.stop(); } catch {} } }, 6000);
 }
 
 /* ---------- answering: type it or say it ---------- */
@@ -138,9 +181,11 @@ function renderAnswer(s, teams, typed, hadFocus) {
   $("#af").onsubmit = e => { e.preventDefault(); sendAnswer(box.value); };
   $("#mic")?.addEventListener("click", toggleMic);
 }
+let micSid = 0;
 function sendAnswer(text, alts = []) {
   text = String(text || "").trim();
   if (!text || sent) return;
+  micSid++; if (listening) { listening = false; try { recog?.stop(); } catch {} }   // this recording is used up
   unlock();
   const box = $("#ans"); if (box) box.value = "";
   if (client.send({ t: "answer", text, alts })) { sent = true; vib(40); beep(520, 780, 0.12, "triangle", 0.1); render(); }
@@ -154,15 +199,15 @@ function toggleMic() {
   }
   if (listening) { try { recog?.stop(); } catch {} return; }
   recog = new SR(); recog.lang = "en-US"; recog.interimResults = true; recog.maxAlternatives = 3;
-  let done = false;
+  const sid = ++micSid, q0 = state?.q;
   recog.onresult = ev => {
-    if (done) return;
+    if (sid !== micSid || state?.q !== q0) return;      // already sent by hand, or the next question is up
     const r = ev.results[ev.results.length - 1], text = r[0].transcript;
     const box = $("#ans"); if (box) box.value = text;
-    if (r.isFinal) { done = true; listening = false; try { recog.stop(); } catch {} sendAnswer(text, [...r].slice(1).map(x => x.transcript)); }
+    if (r.isFinal) sendAnswer(text, [...r].slice(1).map(x => x.transcript));
   };
   recog.onend = () => { listening = false; render(); };
-  recog.onerror = e => { listening = false; if (e.error === "not-allowed") alert("Please allow the microphone, or type your answer."); render(); };
+  recog.onerror = e => { listening = false; if (["not-allowed", "service-not-allowed"].includes(e.error)) { micState = "blocked"; toast("The mic is turned off for this browser. Type for now; the lobby shows how to turn it on."); } render(); };
   listening = true; vib(30); render();
   try { recog.start(); } catch { listening = false; render(); }
 }
@@ -238,7 +283,7 @@ function showResult(m) {
 function renderHost() {
   const s = state || {};
   app.className = "screen host";
-  if (link !== "connected" || !state) { app.innerHTML = `<div class="brand">Host Remote</div><p class="status">${link === "noroom" ? "Room not found. Check the TV is on the lobby screen." : "Connecting to the TV…"}</p>${linkLine()}`; return; }
+  if (link !== "connected" || !state) { app.innerHTML = `<div class="brand">Host Remote</div><p class="status">${link === "noroom" ? "Waiting for the TV. Check the game is open there." : "Connecting to the TV…"}</p>${linkLine()}`; return; }
   const ctl = (s.controls || []).filter(c => !(s.screen === "survey" && c.a === "strike"));
   let body = "";
   if (s.screen === "survey") {
@@ -275,7 +320,7 @@ function renderHost() {
     client.send({ t: "act", a: b.dataset.a, v: b.dataset.v }); b.classList.add("sent");
   });
 }
-const linkLine = () => `<p class="link-line ${link}">${{ connected: "● Connected", connecting: "Connecting…", lost: "Reconnecting…", noroom: "Room not found", unavailable: "Can't connect. Ask the host to tap for you" }[link] || ""}</p>`;
+const linkLine = () => `<p class="link-line ${link}">${{ connected: "● Connected", connecting: "Connecting…", lost: "Reconnecting…", noroom: state ? "Waiting for the TV to come back…" : "Room not found. Check the code on the TV", unavailable: "Can't connect. Ask the host to tap for you" }[link] || ""}</p>`;
 
 /* ---------- boot ---------- */
 document.addEventListener("pointerdown", unlock, { once: true });
