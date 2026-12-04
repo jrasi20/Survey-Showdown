@@ -5,7 +5,7 @@
 const SFX = ["click","reveal","top","strike","timeup","timpani","transition","coin","win","victory","steal","levelup","page","magic","whoosh","star","right","oops","pop","gong","nope","countdown","incorrect","chime","ooh","buzzer","clock","press","hover","cheer","applause","gasp"];
 const VO = ["vo-survey-says","vo-top-answer","vo-steal","vo-fast-money","vo-winner","vo-round","vo-welcome","vo-congrats","vo-great","vo-better-luck","vo-try-again",
   "vo-lobby","vo-faceoff","vo-buzzed","vo-play-or-pass","vo-strike1","vo-strike2","vo-strike3","vo-board-cleared","vo-steal-success","vo-final-round","vo-next-round","vo-times-up","vo-fm-reveal","vo-duplicate",
-  "vo-turn-bethlehem","vo-turn-nazareth","vo-next-question","vo-fm-player1","vo-fm-player2","vo-wrong","vo-need-200","vo-top-was","vo-well-tried","vo-correct","vo-fm-player1-30","vo-fm-player2-35"];   // optional: play when the file exists
+  "vo-turn-bethlehem","vo-turn-nazareth","vo-next-question","vo-fm-player1","vo-fm-player2","vo-wrong","vo-need-200","vo-top-was","vo-well-tried","vo-correct","vo-fm-player1-30","vo-fm-player2-35","vo-game-won","vo-night-champions"];   // optional: play when the file exists
 // music files are loudness-normalized to -16 LUFS, so these are true relative levels
 const MUSIC_VOL = { menu: 0.42, theme: 0.4, lobby: 0.34, game: 0.38, round: 0.3, win: 0.5, fastmoney: 0.32 };
 const MUSIC_FILE = { fastmoney: "round" };   // Fast Money reuses the drum loop
@@ -13,7 +13,7 @@ const MUSIC_FILE = { fastmoney: "round" };   // Fast Money reuses the drum loop
 let ctx = null, master, sfxBus, musicBus;
 const buffers = {};
 let musicNode = null, musicTrack = null, synthTimer = null;
-let sfxOn = true, musicOn = true, clockNode = null;
+let sfxOn = true, musicOn = true, clockNode = null, voiceEnd = 0;
 
 const load = async (url) => {
   try {
@@ -63,12 +63,21 @@ export const audio = {
   /** true if a voice line file exists and was played */
   /** length in seconds of a loaded sound (0 if missing) */
   length(name) { return buffers[name]?.duration || 0; },
-  voice(name) {
+  /* the announcer never talks over himself: a new line waits for the one still playing (or is dropped
+     if it would come too late to make sense). Returns true if the line will play. */
+  voice(name, { maxWait = 5 } = {}) {
     if (!ctx || !sfxOn || !buffers[name]) return false;
-    duck(0.35, 1.6);
-    this.play(name, { vol: 1 });
+    const now = ctx.currentTime, b = buffers[name], start = Math.max(now, voiceEnd + 0.12);
+    if (start - now > maxWait) return false;
+    voiceEnd = start + b.duration;
+    duck(0.35, voiceEnd - now + 0.25);
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = b; g.gain.value = 1;
+    src.connect(g).connect(sfxBus); src.start(start);
     return true;
   },
+  /** seconds until the announcer has finished everything queued (0 when quiet) */
+  voiceLeft() { return ctx ? Math.max(0, voiceEnd - ctx.currentTime) : 0; },
 
   buzzer(team = 0) {           // face-off buzz-in (Jane's buzzer; synth only if missing)
     if (!ctx || !sfxOn) return;

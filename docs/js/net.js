@@ -12,14 +12,16 @@ const ICE = {
 };
 const PEER_OPTS = { config: ICE, debug: 0 };
 
-export const makeCode = () => Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join("");
-export const makeKey = () => Math.random().toString(36).slice(2, 8);
+const rnd = n => { const a = new Uint32Array(n); crypto.getRandomValues(a); return [...a]; };
+export const CODE_LEN = 5;                                  // 3.2 million codes; drawn with the browser's secure random generator
+export const makeCode = () => rnd(CODE_LEN).map(x => LETTERS[x % LETTERS.length]).join("");
+export const makeKey = () => rnd(3).map(x => x.toString(36)).join("").slice(0, 14);
 const peerLib = () => window.Peer;
 
 /* ---------------- HOST (TV) ---------------- */
 export class Room {
   constructor({ onPlayers, onMessage, onStatus }) {
-    this.code = null; this.key = null; this.peer = null;
+    this.code = null; this.key = null; this.peer = null; this.hostPid = null; this.locked = false;
     this.conns = new Map();      // pid -> {conn, role, name, team}
     this.onPlayers = onPlayers; this.onMessage = onMessage; this.onStatus = onStatus;
     this.status = "off";
@@ -48,27 +50,61 @@ export class Room {
     const resuming = !preferred && saved?.code;       // the TV page was refreshed: phones are waiting on THIS code
     this.key = saved?.key || makeKey();
     this.setStatus("connecting");
+    // once phones may know this code (it was opened, or the page was refreshed) the room keeps it for good
+    this.keepCode = !!resuming;
     const start = (code, tries) => {
+      clearTimeout(this._restart);
       this.code = code;
       const peer = new (peerLib())(PREFIX + code, PEER_OPTS);
-      this.peer = peer;
+      this.peer = peer; this.restarting = false;
       peer.on("open", () => {
+        if (peer !== this.peer) return;
+        this.keepCode = true; this.fails = 0;
         try { sessionStorage.setItem("css-room", JSON.stringify({ code: this.code, key: this.key })); } catch {}
         this.setStatus("ready");
       });
       peer.on("connection", conn => this.attach(conn));
-      peer.on("disconnected", () => { this.setStatus("reconnecting"); setTimeout(() => { try { peer.reconnect(); } catch {} }, 1500); });
+      // lost the link to the matchmaking server (Wi-Fi blip, laptop slept): phones that are connected keep playing;
+      // try a quick reconnect, and if that doesn't work rebuild the room with the SAME code
+      peer.on("disconnected", () => {
+        if (peer !== this.peer || peer.destroyed) return;
+        this.setStatus("reconnecting");
+        setTimeout(() => { if (peer === this.peer && peer.disconnected && !peer.destroyed) { try { peer.reconnect(); } catch {} } }, 1000);
+        this.scheduleRestart(6000);
+      });
       peer.on("error", err => {
+        if (peer !== this.peer) return;
+        if (err.type === "peer-unavailable") return;                      // a phone that left: nothing wrong with the room
         if (err.type === "unavailable-id") {
           peer.destroy();
-          // after a refresh the server can hold the old link for a little while: wait for our own code, never strand the phones on it
-          if (resuming && code === saved.code && tries < 40) { setTimeout(() => start(code, tries + 1), 1500); return; }
-          if (tries < 48) { start(makeCode(), tries + 1); return; }
+          if (this.keepCode) return this.scheduleRestart(1500);           // the server still holds our old link: wait for it, never strand phones
+          if (tries < 48) return start(makeCode(), tries + 1);           // brand-new room and the code is taken: pick another
         }
-        if (["network", "server-error", "socket-error", "socket-closed", "browser-incompatible"].includes(err.type)) this.setStatus("unavailable");
+        if (err.type === "browser-incompatible") return this.setStatus("unavailable");
+        this.setStatus("reconnecting"); this.scheduleRestart();          // network, server-error, socket-error, socket-closed...
       });
     };
+    this._start = start;
     start(this.code, 0);
+    // watchdog: whatever went wrong, a dead room is rebuilt (same code) within a few seconds
+    clearInterval(this._watch);
+    this._watch = setInterval(() => { const p = this.peer; if (!p || p.destroyed || (p.disconnected && !this.restarting)) this.scheduleRestart(500); }, 4000);
+    addEventListener("online", () => this.scheduleRestart(300));
+  }
+  /* rebuild the room on the same code; waits a little longer after each failure (max 10 s) */
+  scheduleRestart(ms) {
+    if (!this._start) return;
+    const p = this.peer;
+    if (p && p.open && !p.disconnected && !p.destroyed) return;          // healthy again
+    if (this.restarting && ms === undefined) return;
+    this.restarting = true; this.fails = (this.fails || 0) + 1;
+    clearTimeout(this._restart);
+    this._restart = setTimeout(() => {
+      const q = this.peer;
+      if (q && q.open && !q.disconnected && !q.destroyed) { this.restarting = false; return; }
+      try { q?.destroy(); } catch {}
+      this._start(this.code, 0);
+    }, ms ?? Math.min(10000, 1500 * this.fails));
   }
   setStatus(s) { this.status = s; this.onStatus?.(s); }
   /** was a room open in this tab before the page reloaded? */
@@ -80,8 +116,14 @@ export class Room {
     conn.on("data", raw => {
       const msg = typeof raw === "string" ? JSON.parse(raw) : raw;
       if (msg.t === "hello") {
-        const role = msg.role === "host" && msg.key === this.key ? "host" : "player";
         const old = this.conns.get(msg.pid);
+        // only ONE host remote: the first phone with the key; it may reconnect, nobody else can take over while it's around
+        const hostAway = !this.hostPid || this.hostPid === msg.pid || !this.conns.get(this.hostPid)?.open;
+        const role = msg.role === "host" && msg.key === this.key && hostAway ? "host" : "player";
+        if (msg.role === "host" && role !== "host") { try { conn.send({ t: "denied", why: "host" }); } catch {} setTimeout(() => { try { conn.close(); } catch {} }, 300); return; }
+        // a locked room lets known phones back in (asleep, refreshed) but no new ones
+        if (role === "player" && this.locked && !old) { try { conn.send({ t: "denied", why: "locked" }); } catch {} setTimeout(() => { try { conn.close(); } catch {} }, 300); return; }
+        if (role === "host") this.hostPid = msg.pid;
         if (old && old.conn !== conn) { try { old.conn.close(); } catch {} }
         const team = msg.team === 1 ? 1 : msg.team === 0 ? 0 : (old?.team ?? null);   // returning phone keeps its team
         this.conns.set(msg.pid, { pid: msg.pid, conn, role, name: (msg.name || old?.name || "Player").slice(0, 14), team, open: true, seen: Date.now() });

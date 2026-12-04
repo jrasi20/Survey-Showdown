@@ -1,6 +1,6 @@
 // Phone controller: a player's team buzzer, or the host's secret answer remote.
-import { Client } from "./net.js?v=21";
-import { dragSort } from "./dragsort.js?v=21";
+import { Client } from "./net.js?v=25";
+import { dragSort } from "./dragsort.js?v=25";
 
 const $ = s => document.querySelector(s);
 const app = $("#app");
@@ -10,7 +10,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const store = { get(k, d) { try { return JSON.parse(sessionStorage.getItem("cssp-" + k)) ?? d; } catch { return d; } }, set(k, v) { try { sessionStorage.setItem("cssp-" + k, JSON.stringify(v)); if (k === "name") localStorage.setItem("cssp-lastname", JSON.stringify(v)); } catch {} } };
 const lastName = () => { try { return JSON.parse(localStorage.getItem("cssp-lastname")) || ""; } catch { return ""; } };
 
-let code = (qs.get("r") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+let code = (qs.get("r") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5);
 const hostKey = qs.get("h");
 const role = hostKey ? "host" : "player";
 let client = null, state = null, link = "idle", step = "name", fixOpen = false, fixRow = null;
@@ -33,7 +33,7 @@ function connect() {
     code, role, key: hostKey,
     onStatus: s => { link = s; render(); },
     onState: s => { const prev = state; state = s; react(prev, s); if (!s.answer || prev?.q !== s.q) sent = false; render(); },
-    onMessage: m => { if (m.t === "result") showResult(m); }
+    onMessage: m => { if (m.t === "result") showResult(m); if (m.t === "denied") { denied = m.why; render(); } }
   });
   client.name = store.get("name", "");
   client.team = store.get("team-" + code, null);
@@ -48,8 +48,10 @@ function react(prev, s) {
 }
 
 /* ---------- screens ---------- */
+let denied = "";
 function render() {
   if (!code) return renderCode();
+  if (denied) { app.className = "screen center"; app.innerHTML = `<div class="brand">Christmas Bible<b>Survey Showdown</b></div><h1>${denied === "host" ? "Another phone is already the host remote" : "This room is locked"}</h1><p class="muted">${denied === "host" ? "Only one host remote at a time. Ask the host to scan from their phone." : "The host locked the room after everyone joined. Ask them to unlock it on the TV."}</p>`; return; }
   if (role === "host") return renderHost();
   if (step === "name" && !store.get("name", "")) return renderName();
   if (state && (state.team === null || state.team === undefined) && link === "connected") return renderTeam();
@@ -60,8 +62,8 @@ function renderCode() {
   app.className = "screen center";
   app.innerHTML = `<div class="brand">Christmas Bible<b>Survey Showdown</b></div>
     <h1>Enter the room code</h1><p class="muted">It's on the TV screen</p>
-    <form id="f"><input id="c" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD" class="code-in"><button class="big-btn gold">Join</button></form>`;
-  $("#f").onsubmit = e => { e.preventDefault(); const v = $("#c").value.toUpperCase().replace(/[^A-Z]/g, ""); if (v.length === 4) { code = v; history.replaceState(null, "", `?r=${code}`); connect(); render(); } };
+    <form id="f"><input id="c" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="ABCDE" class="code-in"><button class="big-btn gold">Join</button></form>`;
+  $("#f").onsubmit = e => { e.preventDefault(); const v = $("#c").value.toUpperCase().replace(/[^A-Z]/g, ""); if (v.length === 5) { code = v; history.replaceState(null, "", `?r=${code}`); connect(); render(); } };
 }
 function renderName() {
   app.className = "screen center";
@@ -283,7 +285,8 @@ function showResult(m) {
 function renderHost() {
   const s = state || {};
   app.className = "screen host";
-  if (link !== "connected" || !state) { app.innerHTML = `<div class="brand">Host Remote</div><p class="status">${link === "noroom" ? "Waiting for the TV. Check the game is open there." : "Connecting to the TV…"}</p>${linkLine()}`; return; }
+  if (link !== "connected" || !state) { app.innerHTML = `<div class="brand">Host Remote</div><p class="status">${link === "noroom" ? "Waiting for the TV. Check the game is open there." : "Connecting to the TV…"}</p>${linkLine()}
+    <button class="big-btn gold" id="retry">Try again now</button><p class="muted small">You can keep playing from the TV meanwhile: every button is there too.</p>`; $("#retry").onclick = () => { vib(30); client.reconnectNow(); }; return; }
   const ctl = (s.controls || []).filter(c => !(s.screen === "survey" && c.a === "strike"));
   let body = "";
   if (s.screen === "survey") {
@@ -297,7 +300,7 @@ function renderHost() {
     body = `<p class="h-prompt">${esc(s.prompt || "")}</p>${s.total !== undefined ? `<div class="h-score"><span class="bank">Total <b>${s.total}</b> / 200</span></div>` : ""}
       ${s.screen === "emoji" && s.q ? `<div class="h-q emoji">${esc(s.q)}</div>` : ""}
       ${s.fmAnswers ? `<div class="h-q">Survey answers (only you can see these):<br>${s.fmAnswers.map(esc).join(" · ")}</div>` : ""}`;
-  } else body = `<p class="h-prompt">${s.screen === "lobby" ? "Players are joining. Start when everyone's in!" : "Use the TV to choose a game."}</p>`;
+  } else body = `<p class="h-prompt">${s.screen === "lobby" ? "Players are joining. Start when everyone's in!" : s.screen === "results" ? "Game over! Pick what's next:" : "Use the TV to choose a game."}</p>`;
   app.innerHTML = `<header class="h-top"><b>Host Remote</b><small>Answers are only on your phone</small></header>
     ${body}
     <div class="h-ctl">${ctl.map(c => `<button class="h-btn ${c.kind || ""}" data-a="${c.a}" data-v="${c.v ?? ""}">${esc(c.label)}</button>`).join("")}</div>

@@ -58,3 +58,4 @@ _source_assets/
 .claude/
 _etsy_delivery/
 qa/_shots/
+__pycache__/

@@ -1,5 +1,5 @@
-﻿const CACHE = "bible-showdown-v21";
-const CORE = ["./", "./index.html", "./play.html", "./css/tv.css?v=21", "./css/portrait.css?v=21", "./css/phone.css?v=21", "./js/app.js?v=21", "./js/phone.js?v=21", "./js/net.js?v=21", "./js/match.js?v=21", "./js/data.js?v=21", "./js/audio.js?v=21", "./js/fx.js?v=21", "./js/dragsort.js?v=21", "./assets/cover.jpg", "./assets/cover-wide.jpg", "./assets/logo-title.webp", "./assets/stage-bg.jpg", "./manifest.webmanifest"];
+﻿const CACHE = "bible-showdown-v25";
+const CORE = ["./", "./index.html", "./play.html", "./css/tv.css?v=25", "./css/portrait.css?v=25", "./css/phone.css?v=25", "./js/app.js?v=25", "./js/phone.js?v=25", "./js/net.js?v=25", "./js/match.js?v=25", "./js/data.js?v=25", "./js/audio.js?v=25", "./js/fx.js?v=25", "./js/dragsort.js?v=25", "./assets/cover.jpg", "./assets/cover-wide.jpg", "./assets/logo-title.webp", "./assets/stage-bg.jpg", "./manifest.webmanifest"];
 
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE).catch(() => {}))); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

@@ -150,7 +150,7 @@ export const FAST_MONEY_BANK = [
   {q:"Someone who visited baby Jesus.",a:[["Shepherds",36],["Wise men",30,["magi","kings"]],["Simeon",14],["Anna",12],["Angels",8,["angel"]]]},
   {q:"A Christmas dessert.",a:[["Pie",30],["Cookies",26],["Cake",18],["Fudge",14],["Candy canes",12,["candy"]]]},
   {q:"Something cold.",a:[["Snow",34],["Ice",26],["Ice cream",16],["Freezer",12,["fridge"]],["Penguin",12]]},
-  {q:"A Gospel that tells Jesus' birth story.",a:[["Luke",46],["Matthew",38],["John",8],["Mark",8]]},
+  {q:"A Gospel that tells Jesus' birth story.",a:[["Luke",54],["Matthew",46]]},
   {q:"Something a shepherd carries.",a:[["Staff",38,["stick","rod","crook"]],["A lamb",22,["lamb","sheep"]],["Lantern",16,["lamp","light"]],["Bag",14,["food"]],["Sling",10]]},
   {q:"One of Santa's reindeer.",a:[["Rudolph",42],["Dasher",16],["Comet",14],["Blitzen",14],["Prancer",14]]},
   {q:"Something you do on New Year's Eve.",a:[["Countdown",34,["count down"]],["Fireworks",26],["Stay up late",18,["stay up"]],["Party",12],["Resolutions",10]]},
@@ -158,9 +158,9 @@ export const FAST_MONEY_BANK = [
   {q:"A word that rhymes with SNOW.",a:[["Go",26],["Glow",22],["Show",20],["Throw",16],["Slow",16]]},
   {q:"Something red at Christmas.",a:[["Santa's suit",30,["santa"]],["Rudolph's nose",24,["nose","rudolph"]],["Bows",18,["ribbon","bow"]],["Poinsettia",16],["Stocking",12,["stockings"]]]},
   {q:"Something you hang on a door.",a:[["Wreath",50],["Mistletoe",18],["Bells",14],["Stocking",10],["Bow",8]]},
-  {q:"Something Mary and Joseph took to Bethlehem.",a:[["A donkey",32,["donkey"]],["Food",24],["Water",18],["Blankets",14,["cloths"]],["Clothes",12]]},
+  {q:"Something Mary and Joseph might have packed for Bethlehem.",a:[["Food",32,["bread","snacks"]],["Water",24],["Blankets",18,["cloths","swaddling cloths","baby blanket"]],["Clothes",14],["An oil lamp",12,["lamp","oil lamp","light"]]]},
   {q:"Something that sparkles.",a:[["Lights",30],["Tinsel",24],["Snow",18],["Ornaments",16],["Stars",12,["star"]]]},
-  {q:"Something you shovel.",a:[["Snow",60],["Dirt",16],["Sand",10],["Gravel",8],["Food",6]]},
+  {q:"Something you shovel.",a:[["Snow",60],["Dirt",16],["Sand",10],["Gravel",8],["Ice",6]]},
   {q:"A famous angel.",a:[["Gabriel",56],["Michael",30],["Raphael",8],["Clarence",6]]},
   {q:"Something you bake at Christmas.",a:[["Cookies",42],["Pie",22],["Bread",14],["Cake",12],["Ham",10]]},
   {q:"Something you say when you open a bad gift.",a:[["Thank you",40,["thanks"]],["Oh wow",24,["wow"]],["What is it?",16,["what is it"]],["You shouldn't have",12],["Interesting",8]]},
@@ -220,18 +220,18 @@ export const FAST_MONEY_BANK = [
 // Multiple-choice arcade. `answer` is the index of the correct choice
 // (choices are shuffled at play time).
 export const CHALLENGE_BANK = [
-  {type:"Prophecy",q:"Which prophet named Bethlehem as the King's hometown?",choices:["Micah","Isaiah","Jonah","Daniel"],answer:0,note:"Micah 5:2: 'But you, Bethlehem…'"},
+  {type:"Prophecy",q:"Which prophet named Bethlehem as the King's hometown?",choices:["Micah","Isaiah","Jonah","Daniel"],answer:0,note:"Micah 5:2: 'But thou, Bethlehem Ephratah…'"},
   {type:"Prophecy",q:"Who said a virgin would have a son named Immanuel?",choices:["Isaiah","Jeremiah","Elijah","Amos"],answer:0,note:"Isaiah 7:14"},
   {type:"Prophecy",q:"'Prince of Peace' comes from which prophet?",choices:["Isaiah","Micah","Daniel","Ezekiel"],answer:0,note:"Isaiah 9:6"},
-  {type:"Prophecy",q:"'Out of ___ I called my son.' (Hosea 11:1)",choices:["Egypt","Babylon","Rome","Galilee"],answer:0,note:"Matthew 2:15 connects it to Jesus' return from Egypt."},
+  {type:"Prophecy",q:"'I… called my son out of ___.' (Hosea 11:1)",choices:["Egypt","Babylon","Rome","Galilee"],answer:0,note:"Matthew 2:15 connects it to Jesus' return from Egypt."},
   {type:"Prophecy",q:"Which book pictures a 'star out of Jacob'?",choices:["Numbers","Psalms","Ruth","Esther"],answer:0,note:"Numbers 24:17"},
-  {type:"Who Said It",q:"'Let's go to Bethlehem and see this thing!'",choices:["The shepherds","The wise men","Mary","Herod"],answer:0,note:"Luke 2:15"},
-  {type:"Who Said It",q:"'Where is the one born King of the Jews?'",choices:["The wise men","Herod","The shepherds","Simeon"],answer:0,note:"Matthew 2:2"},
-  {type:"Who Said It",q:"'I am the Lord's servant.'",choices:["Mary","Elizabeth","Anna","Joseph"],answer:0,note:"Luke 1:38"},
+  {type:"Who Said It",q:"'Let us now go even unto Bethlehem, and see this thing.'",choices:["The shepherds","The wise men","Mary","Herod"],answer:0,note:"Luke 2:15"},
+  {type:"Who Said It",q:"'Where is he that is born King of the Jews?'",choices:["The wise men","Herod","The shepherds","Simeon"],answer:0,note:"Matthew 2:2"},
+  {type:"Who Said It",q:"'Behold the handmaid of the Lord.'",choices:["Mary","Elizabeth","Anna","Joseph"],answer:0,note:"Luke 1:38"},
   {type:"Who Said It",q:"'His name is John.' (written on a tablet)",choices:["Zechariah","Joseph","Gabriel","Simeon"],answer:0,note:"Luke 1:63: he couldn't speak, so he wrote it!"},
-  {type:"Who Said It",q:"'Now dismiss your servant in peace.'",choices:["Simeon","Zechariah","Joseph","Herod"],answer:0,note:"Luke 2:29"},
-  {type:"Who Said It",q:"'Why am I so favored…?' (when Mary visited)",choices:["Elizabeth","Anna","Mary Magdalene","Martha"],answer:0,note:"Luke 1:43"},
-  {type:"Who Said It",q:"'I bring you good news of great joy!'",choices:["An angel","Herod","Simeon","A wise man"],answer:0,note:"Luke 2:10: spoken to the shepherds."},
+  {type:"Who Said It",q:"'Lord, now lettest thou thy servant depart in peace.'",choices:["Simeon","Zechariah","Joseph","Herod"],answer:0,note:"Luke 2:29"},
+  {type:"Who Said It",q:"'Whence is this to me, that the mother of my Lord should come to me?'",choices:["Elizabeth","Anna","Mary Magdalene","Martha"],answer:0,note:"Luke 1:43"},
+  {type:"Who Said It",q:"'I bring you good tidings of great joy.'",choices:["An angel","Herod","Simeon","A wise man"],answer:0,note:"Luke 2:10: spoken to the shepherds."},
   {type:"Trivia",q:"What sign did the angel give the shepherds?",choices:["A baby in a manger","A falling star","Three gifts","A rainbow"],answer:0,note:"Luke 2:12"},
   {type:"Trivia",q:"How many wise men does the Bible say came?",choices:["It never says","Three","Twelve","Two"],answer:0,note:"Three GIFTS are named, not three men. Matthew 2:11"},
   {type:"Trivia",q:"Which angel visited Mary?",choices:["Gabriel","Michael","Raphael","Uriel"],answer:0,note:"Luke 1:26"},
@@ -386,7 +386,7 @@ export const FACT_FICTION = [
 
 // Who Am I? Clues go from hard to easy. d = level
 export const WHO_AM_I = [
-  {d:1, c:["An angel visited me with big news","I said, 'I am the Lord's servant'","I traveled to Bethlehem","I am Jesus' mother"], a:"Mary", alt:["mother mary","virgin mary"]},
+  {d:1, c:["An angel visited me with big news","I said, 'Behold the handmaid of the Lord'","I traveled to Bethlehem","I am Jesus' mother"], a:"Mary", alt:["mother mary","virgin mary"]},
   {d:1, c:["I worked with wood","An angel spoke to me in a dream","I took Mary to be my wife","I am Jesus' earthly father"], a:"Joseph", alt:["joseph the carpenter"]},
   {d:1, c:["I am an angel","I stand in the presence of God","I visited Zechariah, then Mary","My name starts with G"], a:"Gabriel", alt:["angel gabriel","the angel gabriel"]},
   {d:1, c:["I lived in a palace in Jerusalem","Wise men came to visit me","I was jealous of a baby King","I was the wicked king"], a:"King Herod", alt:["herod"]},
@@ -448,22 +448,22 @@ export const ORDER_SETS = [
 
 // Odd One Out: o = index of the one that doesn't belong; n = why
 export const ODD_ONE_OUT = [
-  {d:1, i:["Gold","Frankincense","Myrrh","Silver"], o:3, n:"Silver wasn't one of the wise men's gifts."},
-  {d:1, i:["Dasher","Comet","Rudolph","Gabriel"], o:3, n:"Gabriel is an angel, not one of Santa's reindeer!"},
-  {d:1, i:["Bethlehem","Nazareth","Jerusalem","North Pole"], o:3, n:"The North Pole isn't a town in the Bible."},
-  {d:1, i:["Sheep","Camel","Donkey","Penguin"], o:3, n:"No penguins in Bethlehem!"},
-  {d:1, i:["Candy cane","Gingerbread","Eggnog","Hot dog"], o:3, n:"A hot dog isn't a Christmas treat."},
-  {d:1, i:["Wreath","Mistletoe","Holly","Cactus"], o:3, n:"Cactus isn't a Christmas green."},
-  {d:2, i:["Shepherds","Wise men","Simeon","Pharaoh"], o:3, n:"Pharaoh is in the story of Moses, not the Christmas story."},
-  {d:2, i:["Matthew","Mark","Luke","Moses"], o:3, n:"Moses didn't write a Gospel."},
-  {d:2, i:["Manger","Stable","Inn","Palace"], o:3, n:"Jesus, the King of Kings, wasn't born in a palace."},
-  {d:2, i:["Silent Night","Joy to the World","O Holy Night","Jingle Bells"], o:3, n:"Jingle Bells isn't about Jesus' birth."},
-  {d:2, i:["Angel","Shepherd","Wise man","Elf"], o:3, n:"Elves aren't in the Bible's Christmas story."},
-  {d:2, i:["Frosty","Rudolph","Santa","Noah"], o:3, n:"Noah is from the flood story, not a Christmas character."},
-  {d:3, i:["Isaiah","Micah","Jeremiah","Herod"], o:3, n:"Herod was a king, not a prophet."},
-  {d:3, i:["Hope","Peace","Joy","Fear"], o:3, n:"The Advent candles stand for hope, peace, joy and love. The angels said 'Fear not!'"},
-  {d:3, i:["Zechariah","Elizabeth","John","Goliath"], o:3, n:"Goliath fought David long before the Christmas story."},
-  {d:3, i:["Advent","Christmas","Epiphany","Halloween"], o:3, n:"Halloween isn't part of the Christmas season."}
+  {d:1, t:"Bible", i:["Gold","Frankincense","Myrrh","Silver"], o:3, n:"Silver wasn't one of the wise men's gifts."},
+  {d:1, t:"Holiday", i:["Dasher","Comet","Rudolph","Gabriel"], o:3, n:"Gabriel is an angel, not one of Santa's reindeer!"},
+  {d:1, t:"Bible", i:["Bethlehem","Nazareth","Jerusalem","North Pole"], o:3, n:"The North Pole isn't a town in the Bible."},
+  {d:1, t:"Bible", i:["Sheep","Shepherd","Angel","Penguin"], o:3, n:"No penguins on the hills of Bethlehem!"},
+  {d:1, t:"Holiday", i:["Candy cane","Gingerbread","Eggnog","Hot dog"], o:3, n:"A hot dog isn't a Christmas treat."},
+  {d:1, t:"Holiday", i:["Wreath","Mistletoe","Holly","Cactus"], o:3, n:"Cactus isn't a Christmas green."},
+  {d:2, t:"Bible", i:["Shepherds","Wise men","Simeon","Pharaoh"], o:3, n:"Pharaoh is in the story of Moses, not the Christmas story."},
+  {d:2, t:"Bible", i:["Matthew","Mark","Luke","Moses"], o:3, n:"Moses didn't write a Gospel."},
+  {d:2, t:"Bible", i:["Manger","Swaddling cloths","Shepherds","Palace"], o:3, n:"Jesus, the King of Kings, was laid in a manger, not a palace (Luke 2:7)."},
+  {d:2, t:"Holiday", i:["Silent Night","Joy to the World","O Holy Night","Jingle Bells"], o:3, n:"Jingle Bells isn't about Jesus' birth."},
+  {d:2, t:"Bible", i:["Angel","Shepherd","Wise man","Elf"], o:3, n:"Elves aren't in the Bible's Christmas story."},
+  {d:2, t:"Holiday", i:["Frosty","Rudolph","Santa","Noah"], o:3, n:"Noah is from the flood story, not a Christmas character."},
+  {d:3, t:"Bible", i:["Isaiah","Micah","Jeremiah","Herod"], o:3, n:"Herod was a king, not a prophet."},
+  {d:3, t:"Bible", i:["Hope","Peace","Joy","Fear"], o:3, n:"The Advent candles stand for hope, peace, joy and love. The angels said 'Fear not!'"},
+  {d:3, t:"Bible", i:["Zechariah","Elizabeth","John","Goliath"], o:3, n:"Goliath fought David long before the Christmas story."},
+  {d:3, t:"Holiday", i:["Advent","Christmas","Epiphany","Halloween"], o:3, n:"Halloween isn't part of the Christmas season."}
 ];
 
 // Zoom Reveal: a picture starts super close-up and zooms out. Uses the emoji art until photos are added

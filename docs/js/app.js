@@ -1,12 +1,12 @@
 // Christmas Bible Survey Showdown: TV / HOST SCREEN
 // The TV is a 1600x900 broadcast stage scaled to fit. Phones join by QR:
 // players get team buzzers, the host gets a private answer remote.
-import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, EMOJI_PUZZLES, FACT_FICTION, WHO_AM_I, VERSES, ORDER_SETS, ODD_ONE_OUT, ZOOM_PICS, shuffle } from "./data.js?v=21";
-import { audio } from "./audio.js?v=21";
-import { startSnow, confetti, confettiRain, countUp } from "./fx.js?v=21";
-import { Room, joinUrl } from "./net.js?v=21";
-import { matchAnswer, answerScore, coverage } from "./match.js?v=21";
-import { dragSort } from "./dragsort.js?v=21";
+import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, EMOJI_PUZZLES, FACT_FICTION, WHO_AM_I, VERSES, ORDER_SETS, ODD_ONE_OUT, ZOOM_PICS, shuffle } from "./data.js?v=25";
+import { audio } from "./audio.js?v=25";
+import { startSnow, confetti, confettiRain, countUp } from "./fx.js?v=25";
+import { Room, joinUrl } from "./net.js?v=25";
+import { matchAnswer, answerScore, coverage } from "./match.js?v=25";
+import { dragSort } from "./dragsort.js?v=25";
 
 /* ================= state ================= */
 const store = {
@@ -225,8 +225,8 @@ function card(html, kind, ms = 1800) {
   cardLayer.appendChild(el);
   cardEl = el;
   return new Promise(res => {
-    if (!ms) { el._res = res; return; }
-    cardTimer = setTimeout(() => { closeCard(); res(); }, ms);
+    el._res = res;                                   // resolved when the card closes for ANY reason (timer, tap, or replaced)
+    if (ms) cardTimer = setTimeout(() => closeCard(), ms);
   });
 }
 /* game-show light show: sweeping colored beams + quick white flashes (kept gentle: no rapid flicker) */
@@ -244,7 +244,7 @@ function closeCard(instant) {
   clearTimeout(cardTimer);
   if (!cardEl) return;
   const el = cardEl; cardEl = null;
-  el._res?.();
+  const r = el._res; el._res = null; r?.();
   if (instant) { el.remove(); return; }
   el.classList.add("out"); setTimeout(() => el.remove(), 380);
 }
@@ -288,7 +288,7 @@ function ensureRoom() {
       // redraw when players change in the lobby, or when the host remote comes/goes (TV host buttons hide/show)
       if (screen === "lobby" || hadRemote !== lastRemote) render(); else syncPhones();
     },
-    onStatus: s => { linkStatus = s; if (screen === "lobby") render(); },
+    onStatus: s => { linkStatus = s; document.body.dataset.link = s; if (screen === "lobby") render(); },
     onMessage: (m, pid) => onPhone(m, pid)
   });
   room.open();
@@ -442,7 +442,7 @@ actions.settings = () => {
   card(`<div class="panel-card">
     <h2>Game Settings</h2>
     <label>Rounds${seg("rounds", [[3, "3 · Quick"], [5, "5 · Classic"], [7, "7 · Long"]])}</label>
-    <label>Questions${seg("mix", [["Mixed", "Mixed"], ["Bible", "Bible only"], ["Holiday", "Holiday fun"]])}</label>
+    <label>Questions${seg("mix", [["Mixed", "Mixed"], ["Bible", "Bible only"], ["Holiday", "Holiday fun"]])}<small class="seg-note">Used by Survey Showdown, Fast Money, Emoji Pictionary, Zoom Reveal, Fact or Fiction, Odd One Out and Put It in Order. Bible Challenge, Who Am I? and Finish the Verse are always Bible.</small></label>
     <label>Answer timer${seg("timer", [[0, "Off"], [30, "Relaxed 30s"], [20, "Normal 20s"], [12, "Fast 12s"]])}</label>
     <label>Difficulty${seg("level", [["mixed", "Easy → Hard"], [1, "Easy"], [2, "Medium"], [3, "Hard"]])}<small class="seg-note">For Emoji Pictionary, Zoom Reveal, Who Am I?, Finish the Verse, Put It in Order and Odd One Out</small></label>
     <div class="row"><button class="btn ghost" data-act="testSound">${icon("sound")} Test sound</button><button class="btn gold" data-act="closeCard">Done</button></div>
@@ -487,21 +487,24 @@ screens.lobby = {
         ${pm ? `<section class="join-card">
           <span class="kicker">Grab a phone buzzer</span>
           <div class="qr">${ready ? qrSvg(url) : `<div class="qr-wait">${linkStatus === "unavailable" ? "Phones can't connect right now. Switch to One screen and the host taps instead!" : "Opening the room…"}</div>`}</div>
-          ${ready ? `<div class="code-line">or visit <b>${esc(url.replace(/^https?:\/\//, "").replace(/\?.*$/, ""))}</b> · code <b class="code">${room.code}</b></div>` : ""}
+          ${ready ? `<div class="code-line"><span>or visit <b>${esc(url.replace(/^https?:\/\//, "").replace(/\?.*$/, ""))}</b></span><span>room code <b class="code">${room.code}</b></span></div>` : ""}
         </section>` : ""}
       </div>
       ${pm && roster.some(p => p.team === null) ? `<div class="lobby-choosing">${icon("phone")} Choosing a team: ${roster.filter(p => p.team === null).map(p => `<span class="chip">${esc(p.name || "New player")}</span>`).join("")}</div>` : ""}
       <footer class="lobby-foot">
         <div class="host-qr ${remoteOn() ? "linked" : ""}">
-          ${ready ? `<div class="qr small">${qrSvg(hostUrl)}</div>` : ""}
-          <div><b>${remoteOn() ? `${icon("key")} Host remote connected` : `${icon("key")} Host: scan for your secret answer remote`}</b>
-          <small>${remoteOn() ? "Answers stay on your phone. The TV shows only the show." : "Optional. Without it, the host taps answers on this screen."}</small></div>
+          ${ready && !remoteOn() ? `<button class="btn ghost host-show" data-act="showHostQr">${icon("key")} Show host code</button>` : ""}
+          <div><b>${remoteOn() ? `${icon("key")} Host remote connected` : `${icon("key")} Secret answer remote (optional)`}</b>
+          <small>${remoteOn() ? "Answers stay on the host's phone. The TV shows only the show." : "Host only: tap Show host code while players look away. Without it, the host taps answers on this screen."}</small></div>
+        </div>
+        <button class="btn ghost lock-btn ${room?.locked ? "on" : ""}" data-act="lockRoom" aria-pressed="${!!room?.locked}">${icon("key")} ${room?.locked ? "Room locked" : "Lock room"}</button>
+        <div hidden>
         </div>
         <div class="start-wrap"><button class="btn ghost mic-check" data-act="tvMicTest">${icon("mic")} ${tvMic === "ok" ? "This screen's mic works ✓" : "Test this screen's mic"}</button>${waiting.length ? `<small class="start-warn">${waiting.map(t => esc(tName(t))).join(" and ")} ${waiting.length > 1 ? "have" : "has"} no phones yet. The host will tap for ${waiting.length > 1 ? "them" : "that team"}.</small>` : ""}
           <button class="btn gold xl pulse" data-act="startGame">${icon("play")} ${waiting.length ? "Start anyway" : "Start the show"}</button></div>
       </footer>
       ${cornerTools()}
-      <button class="back-btn" data-act="home">${icon("home")}</button>
+      <button class="back-btn" data-act="home" aria-label="Menu">${icon("home")}</button>
     </div>`;
   }
 };
@@ -532,6 +535,25 @@ actions.tvMicTest = () => {
   try { r.start(); } catch {}
   setTimeout(() => { try { r.stop(); } catch {} }, 6000);
 };
+/* tap any QR code to show it full size (easier for phones to scan from across the room) */
+document.addEventListener("click", e => {
+  const q = e.target.closest(".qr");
+  if (!q || !q.querySelector("svg") || e.target.closest(".qr-big")) return;
+  audio.play("pop");
+  const host = !!q.closest(".host-qr");
+  card(`<div class="qr-big" data-act="closeCard"><div class="qr-big-code">${q.innerHTML}</div>
+    <b>${host ? "Host remote" : `Room ${esc(room?.code || "")}`}</b><small>${host ? "Only the host scans this one" : "Point your phone camera here"} · tap to close</small></div>`, "qrbig", 0);
+});
+/* the host's secret QR: shown big, only when asked, and only for 25 seconds */
+actions.showHostQr = () => {
+  if (!room?.code || remoteOn()) return;
+  audio.play("pop");
+  card(`<div class="qr-big host" data-act="closeCard"><div class="qr-big-code">${qrSvg(joinUrl(room.code, room.key))}</div>
+    <b>Host remote</b><small>Players, look away! Host: scan this with your phone · it hides in <span id="hostQrLeft">25</span>s · tap to close</small></div>`, "qrbig", 25000);
+  let n = 25; const t = setInterval(() => { const el = document.getElementById("hostQrLeft"); if (!el) return clearInterval(t); el.textContent = --n; }, 1000);
+};
+/* lock the room once everyone's in: phones already seated can still reconnect */
+actions.lockRoom = () => { if (!room) return; room.locked = !room.locked; audio.play(room.locked ? "coin" : "pop"); render(); };
 actions.setPlay = v => { S.settings.play = v === "screen" ? "screen" : "phones"; save(); audio.play("pop"); render(); };
 const phoneMode = () => S.settings.play !== "screen";
 /* teams with nobody present on a phone (only matters in phone mode) */
@@ -650,7 +672,7 @@ function act(a, v) {
   if (screen === "emoji" && E) return emojiAct(a, v);
   if (screen === "quiz" && Q) return quizAct(a, v);
   if (screen === "order" && O) return orderAct(a, v);
-  if (screen === "results") { if (a === "again") return actions.again(); if (a === "fastFromResults") return actions.fastFromResults(); if (a === "menu") return go("home"); }
+  if (screen === "results") { if (a === "nightNext") return actions.nightNext(); if (a === "newNight") { nextGame = "night"; return go("lobby"); } if (a === "again") return actions.again(); if (a === "fastFromResults") return actions.fastFromResults(); if (a === "menu") return go("home"); }
 }
 actions.act = (v) => { const [a, val] = v.split(":"); act(a, val); };
 actions.tile = v => act("reveal", +v);
@@ -729,7 +751,12 @@ function hit(i, src = "player") {
   if (st === "faceoffAnswer") {
     G.fo.res[G.fo.step] = i;
     if (i === 0) return winFaceoff(G.fo.order[G.fo.step]);
-    if (G.fo.step === 0) { G.fo.step = 1; G.msg = `Not the top answer! ${tName(G.fo.order[1])}, can you beat it?`; render(); return setTimer(S.settings.timer ? 15 : 0, () => strike("time")); }
+    if (G.fo.step === 0) {
+      G.fo.step = 1; G.msg = `Not the top answer! ${tName(G.fo.order[1])}, can you beat it?`; render();
+      const o = G.fo.order[1], who = faceoffPlayer(o)?.name;
+      setTimeout(() => { if (screen === "survey" && G.stage === "faceoffAnswer" && G.fo.step === 1) card(`<div class="banner-card t${o}"><small>Not the top answer!</small><b>${esc(tName(o))}, can you beat it?</b><small>${who ? `${esc(who)}: one answer` : "One answer"}. The higher answer wins the board</small></div>`, "banner", 2400); }, 900);
+      return setTimer(S.settings.timer ? 15 : 0, () => strike("time"));
+    }
     return settleFaceoff();
   }
   if (st === "steal") { G.stolen = true; return endRound(1 - G.control); }
@@ -983,7 +1010,7 @@ function renderSurvey() {
         <div class="pod-score"><span id="score-${t}">${G.shown.scores[t]}</span></div>
         ${G.stage === "faceoffAnswer" && G.fo.order[0] === t ? `<div class="buzz-flag">${icon("bolt")} BUZZED IN${buzzerName() ? ` · ${esc(buzzerName())}` : ""}</div>` : ""}
         <div class="pod-roster">${teamRoster(t).map(p => `<i class="${(G.stage === "play" && G.control === t && turnPlayer(t)?.pid === p.pid) ? "on" : ""}">${esc(p.name)}</i>`).join("")}</div>
-      </div>`).join(`<div class="bank-pod"><small>Round ${G.ri + 1}/${G.deck.length}</small><b id="bank">${G.shown.bank}</b><em>×${G.mult}</em></div>`)}
+      </div>`).join(`<div class="bank-pod"><small><span class="lg">Round </span>${G.ri + 1}/${G.deck.length}</small><b id="bank">${G.shown.bank}</b><em>×${G.mult}</em></div>`)}
     </header>
     <section class="qbar"><span>${r.category === "Bible" ? "Bible Board" : "Holiday Board"} · ${esc(r.ref)}</span><h2 class="${r.q.length > 44 ? "long" : ""}">${esc(r.q)}</h2></section>
     <section class="board-shell">
@@ -991,9 +1018,9 @@ function renderSurvey() {
         <div class="board ${G.pending ? "suspense" : ""}">
           ${r.a.map(([ans, pts], i) => {
             const rev = G.revealed.includes(i);
-            return `<button class="slat ${rev ? "rev" : ""} ${G.fresh.has(i) ? "flip" : ""} ${i === 0 && rev ? "top" : ""}" data-act="tile" data-v="${i}" style="--d:${i}">
+            return `<button class="slat ${rev ? "rev" : ""} ${G.fresh.has(i) ? "flip" : ""} ${i === 0 && rev ? "top" : ""}" data-act="tile" data-v="${i}" style="--d:${i}" aria-label="${rev ? `${esc(ans)}, ${pts * G.mult} points` : `Answer ${i + 1}, hidden`}">
               <span class="slat-in"><span class="f front"><em>${i + 1}</em>${G.peek ? `<span class="peek">${esc(ans)} · ${pts * G.mult}</span>` : ""}</span>
-              <span class="f back"><span class="ans">${esc(ans)}</span><strong>${pts * G.mult}</strong></span></span></button>`;
+              <span class="f back" aria-hidden="${!rev}">${rev ? `<span class="ans">${esc(ans)}</span><strong>${pts * G.mult}</strong>` : ""}</span></span></button>`;
           }).join("")}
         </div>
       </div>
@@ -1010,14 +1037,14 @@ function renderSurvey() {
     <div class="host-dock">
       ${LIVE.includes(G.stage) && !G.pending ? `<form class="tv-answer" data-form="tvAnswer" autocomplete="off">
         <input id="tvAnswer" placeholder="Type the answer…" maxlength="60" spellcheck="false" enterkeyhint="go">
-        <button type="button" class="dbtn mic ${listening ? "on" : ""} ${SR ? "" : "nosr"}" data-act="act" data-v="listen:" title="Say the answer">${icon("mic")}</button>
+        <button type="button" class="dbtn mic ${listening ? "on" : ""} ${SR ? "" : "nosr"}" data-act="act" data-v="listen:" aria-label="Answer by voice" title="Say the answer">${icon("mic")}</button>
         <button class="dbtn gold" type="submit">Check</button></form>` : ""}
-      ${rem ? `<div class="remote-badge">${icon("key")} Host remote</div>` : `<span class="dock-label">HOST</span>
+      ${`${rem ? `<div class="remote-badge">${icon("key")} Host remote</div>` : `<span class="dock-label">HOST</span>`}
       ${controls.filter(c => G.stage !== "choose").map(c => `<button class="dbtn ${c.kind}" data-act="act" data-v="${c.a}:${c.v ?? ""}">${c.label}</button>`).join("")}
-      ${LIVE.includes(G.stage) ? `<button class="dbtn ghost" data-act="act" data-v="peek:" title="Shows answers on screen">${icon("key")} ${G.peek ? "Hide" : "Peek"}</button>` : ""}
+      ${LIVE.includes(G.stage) && !rem ? `<button class="dbtn ghost" data-act="act" data-v="peek:" title="Shows answers on screen">${icon("key")} ${G.peek ? "Hide" : "Peek"}</button>` : ""}
       ${G.stage === "roundEnd" && G.revealed.length < G.round.a.length ? `<span class="dock-tip">Tap a tile to reveal it</span>` : ""}`}
     </div>
-    <button class="back-btn" data-act="home">${icon("home")}</button>
+    <button class="back-btn" data-act="home" aria-label="Menu">${icon("home")}</button>
   </div>`;
   G.fresh.clear();
   if (G.msg) { clearTimeout(G._msgT); const m = G.msg; G._msgT = setTimeout(() => { if (G && G.msg === m) { G.msg = ""; if (screen === "survey") render(); } }, 2600); }
@@ -1043,7 +1070,7 @@ const FM_SECS = [30, 35];              // player 1, player 2 (speaking an answer
    Nothing about the survey is shown until the big reveal. Host remote can correct a match. */
 function startFast(team = 0) {
   audio.play("gong"); keepAwake();
-  F = { team, qs: freshPick(FAST_MONEY_BANK, "fm-recent", 5, x => x.q), phase: "intro", qi: 0, ans: [[], []], pick: [[], []], shown: [0, 0], shownTotal: 0, queue: [] };
+  F = { team, qs: freshPick(themed(FAST_MONEY_BANK, "fast"), "fm-recent", 5, x => x.q), phase: "intro", qi: 0, ans: [[], []], pick: [[], []], shown: [0, 0], shownTotal: 0, queue: [] };
   go("fast");
 }
 const fmPlayers = () => teamRoster(F.team).slice(0, 2);
@@ -1051,10 +1078,13 @@ const fmPlayer = i => fmPlayers()[i]?.name || `Player ${i + 1}`;
 const fmLive = () => F.phase === "p1" || F.phase === "p2";
 const fmPl = () => (F.phase === "p2" || F.phase === "rev2") ? 1 : 0;
 const fmTotal = () => [0, 1].reduce((s, p) => s + F.pick[p].reduce((a, ix, q) => a + (ix >= 0 && q < F.shown[p] ? F.qs[q].a[ix][1] : 0), 0), 0);
+/* only the player whose turn it is may answer from a phone. Player 1's phone never answers for player 2:
+   if the team has no second phone, player 2 answers out loud and the host types it on the main screen */
 function fmMayAnswer(me) {
   if (!fmLive() || me.team !== F.team) return false;
   const want = fmPlayers()[fmPl()];
-  return !want || want.pid === me.pid;
+  if (!want) return fmPl() === 0 && !fmPlayers().length;      // a team with no phones at all: nobody's phone is "wrong"
+  return want.pid === me.pid;
 }
 screens.fast = {
   enter() {
@@ -1073,11 +1103,11 @@ screens.fast = {
         const fixedFrom = F.fixed?.[`${p}.${qi}`];
         const was = fixedFrom !== undefined ? `<small class="was-line host">Changed by host (said “${esc(fixedFrom)}”)</small>`
           : p === 1 && F.topWas?.includes(qi) ? `<small class="was-line">Top answer: ${esc(q.a[0][0])} · ${q.a[0][1]}</small>` : "";
-        return `<div class="fm-cell ${ix >= 0 ? "hit" : "miss"} ${ix === 0 ? "top" : ""} ${was ? "has-was" : ""} flip"><span><i class="said ${String(said || "").length > 16 ? "long" : ""}">${esc(said || "(pass)")}</i>${was}</span><b>${ix >= 0 ? q.a[ix][1] : 0}</b></div>`;
+        return `<div class="fm-cell ${ix >= 0 ? "hit" : "miss"} ${ix === 0 ? "top" : ""} ${was ? "has-was" : ""} flip">${(shownTxt => `<span><i class="said ${shownTxt.length > 16 ? "long" : ""}">${esc(shownTxt)}</i>${was}</span>`)(ix >= 0 ? q.a[ix][0] : said || "(pass)")}<b>${ix >= 0 ? q.a[ix][1] : 0}</b></div>`;
       }).join("")}${F.tops ? (qi < F.tops ? `<div class="fm-cell topans flip"><span><i class="said">${esc(q.a[0][0])}</i></span><b>${q.a[0][1]}</b></div>` : `<div class="fm-cell blank"></div>`) : ""}</div>`).join("");
     let center = "";
     if (ph === "intro") center = `<div class="fm-intro"><h1>FAST <span>MONEY</span></h1><p>Two players · five questions · type or say your answers · reach <b>200</b> together!</p>
-      ${F.prev ? `<p class="fm-chase">${esc(tName(F.prev.team))} scored <b>${F.prev.total}</b>. ${esc(tName(F.team))}: reach 200 to win, or beat ${F.prev.total}!</p>`
+      ${F.prev ? `<p class="fm-chase">${esc(tName(F.prev.team))} scored <b>${F.prev.total}</b>. ${esc(tName(F.team))}: beat ${F.prev.total} to win!</p>`
         : `<div class="fm-team">${[0, 1].map(t => `<button class="${F.team === t ? "on" : ""} t${t}" data-act="act" data-v="fmTeam:${t}">${esc(tName(t))}</button>`).join("")}</div>`}
       <div class="fm-who"><span>1 · ${esc(fmPlayer(0))} <em>${FM_SECS[0]} sec</em></span><span>2 · ${esc(fmPlayer(1))} <em>${FM_SECS[1]} sec</em></span></div>
       <p class="small">${esc(fmPlayer(1))}: leave the room (or cover your ears) until it's your turn!</p></div>`;
@@ -1091,10 +1121,10 @@ screens.fast = {
       ${center ? `<div class="fm-center">${center}</div>` : ""}
       <div class="host-dock wide">
         ${fmLive() ? `<form class="tv-answer" data-form="tvAnswer" autocomplete="off"><input id="tvAnswer" placeholder="Type ${esc(fmPlayer(pl))}'s answer…" maxlength="60" spellcheck="false" enterkeyhint="next">
-          <button type="button" class="dbtn mic ${listening ? "on" : ""} ${SR ? "" : "nosr"}" data-act="act" data-v="listen:">${icon("mic")}</button><button class="dbtn gold" type="submit">Lock in</button></form>` : ""}
-        ${rem ? `<div class="remote-badge">${icon("key")} Host remote</div>` : `<span class="dock-label">HOST</span>${fmControls().filter(c => !c.remoteOnly).map(c => `<button class="dbtn ${c.kind}" data-act="act" data-v="${c.a}:${c.v ?? ""}">${c.label}</button>`).join("")}`}
+          <button type="button" class="dbtn mic ${listening ? "on" : ""} ${SR ? "" : "nosr"}" data-act="act" data-v="listen:" aria-label="Answer by voice">${icon("mic")}</button><button class="dbtn gold" type="submit">Lock in</button></form>` : ""}
+        ${`${rem ? `<div class="remote-badge">${icon("key")} Host remote</div>` : `<span class="dock-label">HOST</span>`}${fmControls().filter(c => !c.remoteOnly).map(c => `<button class="dbtn ${c.kind}" data-act="act" data-v="${c.a}:${c.v ?? ""}">${c.label}</button>`).join("")}`}
       </div>
-      <button class="back-btn" data-act="home">${icon("home")}</button>
+      <button class="back-btn" data-act="home" aria-label="Menu">${icon("home")}</button>
     </div>`;
     if (tvTyping || fmLive()) document.getElementById("tvAnswer")?.focus();
     const el = document.getElementById("fmTotal");
@@ -1113,7 +1143,7 @@ function fmControls() {
     if (F.shown[p] < 5) return [{ a: "fmReveal", label: `Reveal answer ${F.shown[p] + 1} ▶`, kind: "gold", main: true }, ...out];
     if (ph === "rev1") return [{ a: "fmStart", v: 1, label: `Bring in ${fmPlayer(1)}: ${FM_SECS[1]} seconds`, kind: "red", main: true }, ...out];
     const tops = (F.tops || 0) < 5 ? [{ a: "fmTops", label: "Reveal the top answers", kind: "ghost" }] : [];
-    if (!F.prev) return [...tops, { a: "fmNextTeam", label: `${tName(1 - F.team)}'s turn ▶`, kind: "gold", main: true }, ...out];
+    if (!F.prev) return [...tops, { a: "fmDone", label: "End here (one team)", kind: "ghost" }, { a: "fmNextTeam", label: `${tName(1 - F.team)}'s turn ▶`, kind: "gold", main: true }, ...out];
     return [...tops, { a: "fmDone", label: "Final result ▶", kind: "gold", main: true }, ...out];
   }
   if (ph === "final") return [...((F.tops || 0) < 5 ? [{ a: "fmTops", label: "Reveal the top answers", kind: "ghost" }] : []), { a: "fmDone", label: "Back to the celebration ▶", kind: "gold", main: true }];
@@ -1144,7 +1174,7 @@ function fastAct(a, v) {
     const vo = pl ? "vo-fm-player2-35" : "vo-fm-player1-30", secs = FM_SECS[pl];
     const said = audio.voice(vo);
     if (!said) card(`<div class="banner-card"><small>${esc(fmPlayer(pl))}</small><b>${secs} seconds on the clock!</b></div>`, "banner", 1600);
-    const wait = said ? Math.min(5000, audio.length(vo) * 1000 + 200) : 1600;
+    const wait = said ? Math.min(9000, audio.voiceLeft() * 1000 + 200) : 1600;
     Object.assign(T, { left: secs, max: secs });
     render();
     clearTimeout(F._go);
@@ -1178,8 +1208,14 @@ function fastAct(a, v) {
           setTimeout(() => { if (screen !== "fast") return; (F.topWas ||= []).push(q); audio.play("chime", { rate: 1.1 }); render(); }, 1300);
         }, ix >= 0 ? 1100 : 1500);
       }
-      // crossed 200? celebrate right now, don't make them wait
-      if (!F.won && fmTotal() >= 200) { F.won = true; audio.play("cheer", { vol: 0.6 }); strobe("party", 1800); setTimeout(() => { if (screen === "fast") fmFinish(); }, 1800); }
+      // 200 reached: celebrate. The first team then hands over (both teams always get a turn);
+      // the second team wins on the spot once it has 200 AND more than the first team
+      const tot = fmTotal();
+      if (!F.won && tot >= 200 && (!F.prev || tot > F.prev.total)) {
+        F.won = true; audio.play("cheer", { vol: 0.6 }); strobe("party", 1800);
+        if (F.prev) setTimeout(() => { if (screen === "fast") fmFinish(); }, 1800);
+        else { card(`<div class="banner-card t${F.team}"><small>${esc(tName(F.team))} reached 200!</small><b>${tot} points</b><small>${esc(tName(1 - F.team))} gets a turn to beat it</small></div>`, "banner", 2600); fmWrapUp(2800); }
+      }
       // last answer of the team's turn and no 200: wrap up and move on by itself
       else if (p === 1 && F.shown[1] === 5 && !F.won) fmWrapUp(ix === 0 ? 2000 : 3400);
     }, 180);
@@ -1212,7 +1248,7 @@ function fastAct(a, v) {
   if (a === "fmNextTeam" && !F.prev) {
     const prev = { team: F.team, total: fmTotal() };
     clearTimeout(F._go);
-    F = { team: 1 - prev.team, prev, qs: freshPick(FAST_MONEY_BANK, "fm-recent", 5, x => x.q), phase: "intro", qi: 0, ans: [[], []], pick: [[], []], shown: [0, 0], shownTotal: 0, queue: [] };
+    F = { team: 1 - prev.team, prev, qs: freshPick(themed(FAST_MONEY_BANK, "fast"), "fm-recent", 5, x => x.q), phase: "intro", qi: 0, ans: [[], []], pick: [[], []], shown: [0, 0], shownTotal: 0, queue: [] };
     audio.play("whoosh"); freshScene = true; render();
     card(`<div class="banner-card t${F.team}"><small>${esc(tName(prev.team))} scored ${prev.total}</small><b>${esc(tName(F.team))}'s turn!</b></div>`, "banner", 2200);
     setTimeout(() => turnVoice(F.team), 900);
@@ -1223,8 +1259,8 @@ function fmWrapUp(delay) {
   const f = F; f.wrapping = true; render();
   setTimeout(() => {
     if (F !== f || screen !== "fast") return;
-    const total = fmTotal(), close = total >= 150;
-    const vo = close ? "vo-well-tried" : total < 90 ? "vo-better-luck" : null;
+    const total = fmTotal(), close = total >= 150 && total < 200;
+    const vo = total >= 200 ? null : close ? "vo-well-tried" : total < 90 ? "vo-better-luck" : null;
     const said = vo && audio.voice(vo);
     audio.play(close ? "ooh" : "nope", { vol: 0.6 });
     card(`<div class="banner-card ${close ? "hot" : ""}"><small>${esc(tName(f.team))} finished with</small><b>${total} points${close ? " · so close!" : ""}</b><small>${f.prev ? "Let's see who wins…" : `${esc(tName(1 - f.team))}, you're up next!`}</small></div>`, "banner", 3000);
@@ -1233,14 +1269,15 @@ function fmWrapUp(delay) {
   }, delay);
 }
 function fmFinish() {
-  const total = fmTotal(), won = total >= 200;
-  if (F.prev) {                                   // both teams played: 200 wins, otherwise closest to 200
+  const total = fmTotal();
+  if (F.prev) {                                   // both teams played: the higher score wins (a tie is a tie)
     const t = [0, 0]; t[F.prev.team] = F.prev.total; t[F.team] = total;
-    const w = won ? F.team : t[0] === t[1] ? null : t[0] > t[1] ? 0 : 1;
+    const w = t[0] === t[1] ? null : t[0] > t[1] ? 0 : 1, won = w !== null && t[w] >= 200;
     return go("results", { kind: "fast", fmTeams: t, winner: w, won, scores: [Math.max(...t)],
-      title: won ? `${tName(F.team)} WIN!` : w === null ? "It's a TIE!" : `${tName(w)} wins!`,
-      sub: won ? "Fast Money: 200 reached!" : "Nobody hit 200. Closest team wins!" });
+      title: w === null ? "It's a TIE!" : `${tName(w)} wins!`,
+      sub: won ? `Fast Money: ${t[w]} points!` : "Nobody hit 200. Highest score wins!" });
   }
+  const won = total >= 200;
   go("results", { kind: "fast", winner: won ? 0 : null, won, scores: [total], title: won ? "FAST MONEY WIN!" : `${total} points!`, sub: won ? `${tName(F.team)} beat 200!` : total > 150 ? "So close! Run it back!" : total >= 90 ? "Nice try! Play again to reach 200" : "Better luck next time!" });
 }
 function fmAdvance() { if (!F.queue.length) return fmEnd(true); F.qi = F.queue.shift(); render(); }
@@ -1316,10 +1353,11 @@ function carolBuzz(t, pid = null) {
 /* a typed/spoken title: correct only if this carol is the BEST match among all carols */
 function carolGuess(text, alts = []) {
   if (C?.stage !== "answer" || !String(text).trim()) return;
-  const titles = CAROLS.map(c => [c.title, 1, c.aliases]);
-  const i = bestMatch(text, alts, titles, 0.8);       // titles need a strong match (O Come All Ye Faithful ≠ O Come Emmanuel)
+  // right = a strong match for THIS carol, no other carol fits better, and most of the title was said ("god rest ye merry" counts)
+  const now = carolNow(), mine = [now.title, 1, now.aliases || []], others = CAROLS.filter(c => c !== now).map(c => [c.title, 1, c.aliases || []]);
+  const ok = [text, ...alts].some(t => { const sc = answerScore(t, mine); return sc >= 0.7 && coverage(t, mine) >= 0.6 && !others.some(o => answerScore(t, o) > sc); });
   C.said = text;
-  carolJudge(i >= 0 && CAROLS[i].id === carolNow().id);
+  carolJudge(ok);
 }
 function carolJudge(ok) {
   if (C?.stage !== "answer") return;
@@ -1384,7 +1422,7 @@ screens.carol = {
     const eq = Array.from({ length: 24 }, (_, i) => `<i style="--i:${i}"></i>`).join("");
     stage.innerHTML = `<div class="scene carol">
       <div class="spot-l"></div><div class="spot-r"></div>
-      <header class="scorebar">${[0, 1].map(t => `<div class="pod t${t} ${C.buzz === t ? "lit" : ""} ${C.locked.includes(t) && st !== "reveal" ? "out" : ""}"><div class="pod-name">${esc(tName(t))}</div><div class="pod-score"><span>${C.scores[t]}</span></div></div>`).join(`<div class="bank-pod"><small>Carol</small><b>${C.i + 1}</b><em>of ${C.deck.length}</em></div>`)}</header>
+      <header class="scorebar">${[0, 1].map(t => `<div class="pod t${t} ${C.buzz === t ? "lit" : ""} ${C.locked.includes(t) && st !== "reveal" ? "out" : ""}"><div class="pod-name">${esc(tName(t))}</div><div class="pod-score"><span>${C.scores[t]}</span></div></div>`).join(`<div class="bank-pod"><small class="unit">Carol</small><b>${C.i + 1}</b><em>of ${C.deck.length}</em></div>`)}</header>
       <section class="carol-stage ${st}">
         <div class="vinyl ${st === "listen" || st === "reveal" ? "spin" : ""}"><div class="label">♪</div></div>
         <div class="eq ${st === "listen" || st === "reveal" ? "on" : ""}">${eq}</div>
@@ -1395,10 +1433,10 @@ screens.carol = {
         <div class="lt-right"><div id="clockSlot">${timerHTML()}</div></div></footer>
       <div class="host-dock wide">
         ${st === "answer" ? `<form class="tv-answer" data-form="tvAnswer" autocomplete="off"><input id="tvAnswer" placeholder="Type the carol's name…" maxlength="60" spellcheck="false" enterkeyhint="go">
-          <button type="button" class="dbtn mic ${listening ? "on" : ""} ${SR ? "" : "nosr"}" data-act="act" data-v="listen:">${icon("mic")}</button><button class="dbtn gold" type="submit">Check</button></form>` : ""}
-        ${rem ? `<div class="remote-badge">${icon("key")} Host remote</div>` : `<span class="dock-label">HOST</span>${carolControls().map(x => `<button class="dbtn ${x.kind}" data-act="act" data-v="${x.a}:${x.v ?? ""}">${x.label}</button>`).join("")}`}
+          <button type="button" class="dbtn mic ${listening ? "on" : ""} ${SR ? "" : "nosr"}" data-act="act" data-v="listen:" aria-label="Answer by voice">${icon("mic")}</button><button class="dbtn gold" type="submit">Check</button></form>` : ""}
+        ${`${rem ? `<div class="remote-badge">${icon("key")} Host remote</div>` : `<span class="dock-label">HOST</span>`}${carolControls().map(x => `<button class="dbtn ${x.kind}" data-act="act" data-v="${x.a}:${x.v ?? ""}">${x.label}</button>`).join("")}`}
       </div>
-      <button class="back-btn" data-act="home">${icon("home")}</button>
+      <button class="back-btn" data-act="home" aria-label="Menu">${icon("home")}</button>
     </div>`;
   }
 };
@@ -1410,14 +1448,34 @@ screens.carol = {
 let E = null;
 const LEVEL_NAME = { 1: "Easy", 2: "Medium", 3: "Hard" };
 /* easy → hard: 3 easy, 3 medium, 2 hard; each level avoids recently seen ones */
-function leveled(bank, key, idOf, plan = [[1, 3], [2, 3], [3, 2]]) {
+/* Bible or Holiday for each round's content (rounds that are all Bible, like Who Am I?, have no entry) */
+const BIBLE_Q = /bible|jesus|mary|joseph|shepherd|angel|wise men|bethlehem|stable|manger|gospel|donkey|herod|nativity|isaiah|prophet|christmas story|heaven|god\b|church|pray|psalm|scripture/i;
+const THEME = {
+  emoji: x => /Christmas Story|Bible/.test(x.c) ? "Bible" : "Holiday",
+  zoom: x => ["sheep", "camel", "angel", "crown", "star", "candle"].includes(x.id) ? "Bible" : "Holiday",
+  fact: x => /\d:\d|Luke|Matthew|Micah|Bible|Gospel/.test(x.n) ? "Bible" : "Holiday",
+  odd: x => x.t,
+  order: x => x.d === 1 ? "Holiday" : "Bible",
+  fast: x => BIBLE_Q.test(x.q) ? "Bible" : "Holiday",
+};
+/* the chosen theme first; if a theme runs short, the other kind tops it up so a game is never cut short */
+function themed(bank, kind) {
+  const m = S.settings.mix, f = THEME[kind];
+  if (m === "Mixed" || !f) return bank;
+  const mine = bank.filter(x => f(x) === m);
+  return mine.length ? mine : bank;
+}
+function leveled(bank, key, idOf, plan = [[1, 3], [2, 3], [3, 2]], kind = "") {
+  const full = bank, pool = themed(bank, kind), n = plan.reduce((a, [, k]) => a + k, 0);
+  const fill = list => { const have = new Set(list.map(idOf)); return list.concat(shuffle(pool.filter(x => !have.has(idOf(x)))), shuffle(full.filter(x => !have.has(idOf(x)) && !pool.includes(x)))).slice(0, n); };
+  bank = pool;
   const lv = +S.settings.level;
   if (lv >= 1 && lv <= 3) {                       // one chosen level; borrow from the nearest level if it runs short
-    const n = plan.reduce((a, [, k]) => a + k, 0), mine = freshPick(bank.filter(x => x.d === lv), `${key}-${lv}`, n, idOf);
+    const mine = freshPick(bank.filter(x => x.d === lv), `${key}-${lv}`, n, idOf);
     const extra = shuffle(bank.filter(x => x.d !== lv)).sort((a, b) => Math.abs(a.d - lv) - Math.abs(b.d - lv));
-    return mine.concat(extra).slice(0, n);
+    return fill(mine.concat(extra).slice(0, n));
   }
-  return plan.flatMap(([d, n]) => freshPick(bank.filter(x => x.d === d), `${key}-${d}`, n, idOf));
+  return fill(plan.flatMap(([d, k]) => freshPick(bank.filter(x => x.d === d), `${key}-${d}`, k, idOf)));
 }
 const CLUE = {
   emoji: { title: "Emoji Pictionary", unit: "Puzzle", bank: EMOJI_PUZZLES, key: "emoji-recent", music: "theme", secs: 30, step: 4, hint: 10,
@@ -1437,7 +1495,7 @@ const clueCount = () => cfg().clues(emojiNow()).length;
 function startEmoji(kind = "emoji") {
   audio.play("gong"); keepAwake();
   const c = CLUE[kind];
-  E = { kind, deck: leveled(c.bank, c.key, x => x.a + (x.r || "")), i: 0, scores: [0, 0], stage: "intro", locked: [], buzz: null, buzzPid: null,
+  E = { kind, deck: leveled(c.bank, c.key, x => x.a + (x.r || ""), undefined, kind), i: 0, scores: [0, 0], stage: "intro", locked: [], buzz: null, buzzPid: null,
         shown: 0, left: c.secs, hint: false, worth: 30, fresh: -1, result: null, said: null };
   go("emoji");
   emojiRound();
@@ -1580,7 +1638,7 @@ screens.emoji = {
     const worth = st === "solve" ? emojiWorth() : E.worth;
     stage.innerHTML = `<div class="scene emoji k-${E.kind}">
       <div class="spot-l"></div><div class="spot-r"></div>
-      <header class="scorebar">${[0, 1].map(t => `<div class="pod t${t} ${E.buzz === t ? "lit" : ""} ${E.locked.includes(t) && st !== "reveal" ? "out" : ""}"><div class="pod-name">${esc(tName(t))}</div><div class="pod-score"><span>${E.scores[t]}</span></div></div>`).join(`<div class="bank-pod"><small>${c.unit}</small><b>${E.i + 1}</b><em>of ${E.deck.length}</em></div>`)}</header>
+      <header class="scorebar">${[0, 1].map(t => `<div class="pod t${t} ${E.buzz === t ? "lit" : ""} ${E.locked.includes(t) && st !== "reveal" ? "out" : ""}"><div class="pod-name">${esc(tName(t))}</div><div class="pod-score"><span>${E.scores[t]}</span></div></div>`).join(`<div class="bank-pod"><small class="unit">${c.unit}</small><b>${E.i + 1}</b><em>of ${E.deck.length}</em></div>`)}</header>
       <section class="emoji-stage ${st}">
         <div class="emoji-cat">${LEVEL_NAME[p.d]} · ${esc(c.tag(p))}</div>
         ${clueArea(p, st)}
@@ -1592,10 +1650,10 @@ screens.emoji = {
         <div class="lt-right"><div id="clockSlot">${timerHTML()}</div></div></footer>
       <div class="host-dock wide">
         ${st === "answer" ? `<form class="tv-answer" data-form="tvAnswer" autocomplete="off"><input id="tvAnswer" placeholder="Type the answer…" maxlength="60" spellcheck="false" enterkeyhint="go">
-          <button type="button" class="dbtn mic ${listening ? "on" : ""} ${SR ? "" : "nosr"}" data-act="act" data-v="listen:">${icon("mic")}</button><button class="dbtn gold" type="submit">Check</button></form>` : ""}
-        ${rem ? `<div class="remote-badge">${icon("key")} Host remote</div>` : `<span class="dock-label">HOST</span>${emojiControls().map(x => `<button class="dbtn ${x.kind}" data-act="act" data-v="${x.a}:${x.v ?? ""}">${x.label}</button>`).join("")}`}
+          <button type="button" class="dbtn mic ${listening ? "on" : ""} ${SR ? "" : "nosr"}" data-act="act" data-v="listen:" aria-label="Answer by voice">${icon("mic")}</button><button class="dbtn gold" type="submit">Check</button></form>` : ""}
+        ${`${rem ? `<div class="remote-badge">${icon("key")} Host remote</div>` : `<span class="dock-label">HOST</span>`}${emojiControls().map(x => `<button class="dbtn ${x.kind}" data-act="act" data-v="${x.a}:${x.v ?? ""}">${x.label}</button>`).join("")}`}
       </div>
-      <button class="back-btn" data-act="home">${icon("home")}</button>
+      <button class="back-btn" data-act="home" aria-label="Menu">${icon("home")}</button>
     </div>`;
     E.fresh = -1;                     // a clue pops in once, never again on later redraws
   }
@@ -1611,9 +1669,9 @@ function sayCorrect() { if (!audio.voice("vo-correct")) audio.voice("vo-great");
 let Q = null;
 const QUIZ = {
   fact: { title: "Fact or Fiction", unit: "Statement", secs: 10, music: "game",
-          deck: () => freshPick(FACT_FICTION, "ff-recent", 10, x => x.q).map(x => ({ q: x.q, choices: ["Fact", "Fiction"], answer: x.f ? 0 : 1, note: x.n })) },
+          deck: () => freshPick(themed(FACT_FICTION, "fact"), "ff-recent", 10, x => x.q).map(x => ({ q: x.q, choices: ["Fact", "Fiction"], answer: x.f ? 0 : 1, note: x.n })) },
   odd:  { title: "Odd One Out", unit: "Round", secs: 15, music: "game",
-          deck: () => leveled(ODD_ONE_OUT, "odd-recent", x => x.i.join()).map(x => { const o = shuffle([0, 1, 2, 3]); return { q: "Which one doesn't belong?", choices: o.map(i => x.i[i]), answer: o.indexOf(x.o), note: x.n, d: x.d }; }) }
+          deck: () => leveled(ODD_ONE_OUT, "odd-recent", x => x.i.join(), undefined, "odd").map(x => { const o = shuffle([0, 1, 2, 3]); return { q: "Which one doesn't belong?", choices: o.map(i => x.i[i]), answer: o.indexOf(x.o), note: x.n, d: x.d }; }) }
 };
 const qcfg = () => QUIZ[Q.kind];
 const qNow = () => Q.deck[Q.i];
@@ -1723,7 +1781,7 @@ screens.quiz = {
     const two = c.choices.length === 2;
     stage.innerHTML = `<div class="scene quiz arcade k-${Q.kind}">
       <div class="spot-l"></div><div class="spot-r"></div>
-      <header class="scorebar">${[0, 1].map(t => `<div class="pod t${t}"><div class="pod-name">${esc(tName(t))}</div><div class="pod-score"><span>${Q.scores[t]}</span></div></div>`).join(`<div class="bank-pod"><small>${qcfg().unit}</small><b>${Q.i + 1}</b><em>of ${Q.deck.length}</em></div>`)}</header>
+      <header class="scorebar">${[0, 1].map(t => `<div class="pod t${t}"><div class="pod-name">${esc(tName(t))}</div><div class="pod-score"><span>${Q.scores[t]}</span></div></div>`).join(`<div class="bank-pod"><small class="unit">${qcfg().unit}</small><b>${Q.i + 1}</b><em>of ${Q.deck.length}</em></div>`)}</header>
       <section class="ac-card"><span class="ac-type">${esc(qcfg().title)}</span><h2>${esc(c.q)}</h2><div id="clockSlot" class="ac-clock">${timerHTML()}</div></section>
       <section class="ac-choices ${two ? "two ff" : ""}">${c.choices.map((ch, i) => {
         const cls = st !== "reveal" ? "" : i === c.answer ? "right" : "dim";
@@ -1733,9 +1791,9 @@ screens.quiz = {
         : st === "reveal" ? `${L.of ? `<b>${L.right} of ${L.of}</b> got it${L.fastest ? ` · fastest: <b>${esc(L.fastest.name)}</b>` : ""} · ` : ""}${esc(c.note)}` : "Get ready…"}</p></div>
         ${st === "reveal" ? `<div class="q-gain">${[0, 1].map(t => `<span class="t${t}">+${L.gain[t]}</span>`).join("")}</div>` : ""}</footer>
       <div class="host-dock wide">
-        ${rem ? `<div class="remote-badge">${icon("key")} Host remote</div>` : `<span class="dock-label">HOST</span>${quizDock()}`}
+        ${`${rem ? `<div class="remote-badge">${icon("key")} Host remote</div>` : `<span class="dock-label">HOST</span>`}${quizDock()}`}
       </div>
-      <button class="back-btn" data-act="home">${icon("home")}</button>
+      <button class="back-btn" data-act="home" aria-label="Menu">${icon("home")}</button>
     </div>`;
   }
 };
@@ -1748,7 +1806,7 @@ let O = null;
 const ORDER_SECS = 45;
 function startOrder() {
   audio.play("gong"); keepAwake();
-  O = { deck: leveled(ORDER_SETS, "order-recent", x => x.t, [[1, 2], [2, 2], [3, 2]]), i: 0, scores: [0, 0], stage: "intro", sub: [null, null], left: ORDER_SECS, mix: [], last: null, rid: "" };
+  O = { deck: leveled(ORDER_SETS, "order-recent", x => x.t, [[1, 2], [2, 2], [3, 2]], "order"), i: 0, scores: [0, 0], stage: "intro", sub: [null, null], left: ORDER_SECS, mix: [], last: null, rid: "" };
   go("order");
   orderRound();
 }
@@ -1841,7 +1899,7 @@ screens.order = {
       : O.mix.map((x, i) => `<li class="oi" style="--d:${i}"><em>${"ABCD"[i]}</em><span>${esc(set.s[x])}</span></li>`).join("");
     stage.innerHTML = `<div class="scene order">
       <div class="spot-l"></div><div class="spot-r"></div>
-      <header class="scorebar">${[0, 1].map(t => `<div class="pod t${t} ${O.sub[t] && st === "open" ? "lit" : ""}"><div class="pod-name">${esc(tName(t))}</div><div class="pod-score"><span>${O.scores[t]}</span></div></div>`).join(`<div class="bank-pod"><small>Round</small><b>${O.i + 1}</b><em>of ${O.deck.length}</em></div>`)}</header>
+      <header class="scorebar">${[0, 1].map(t => `<div class="pod t${t} ${O.sub[t] && st === "open" ? "lit" : ""}"><div class="pod-name">${esc(tName(t))}</div><div class="pod-score"><span>${O.scores[t]}</span></div></div>`).join(`<div class="bank-pod"><small class="unit">Round</small><b>${O.i + 1}</b><em>of ${O.deck.length}</em></div>`)}</header>
       <section class="order-stage ${st}">
         <div class="emoji-cat">${LEVEL_NAME[set.d]} · ${esc(set.t)}</div>
         <ol class="order-list ${tvT !== null ? "live" : ""}" id="tvOrder">${items}</ol>
@@ -1852,9 +1910,9 @@ screens.order = {
         ${st === "reveal" ? `<div class="q-gain">${[0, 1].map(t => `<span class="t${t}">+${L.gain[t]}</span>`).join("")}</div>` : `<div class="lt-right"><div id="clockSlot">${timerHTML()}</div></div>`}</footer>
       <div class="host-dock wide">
         ${tvT !== null ? `<button class="dbtn gold" data-act="act" data-v="oLockTv:">Lock in for ${esc(tName(tvT))} ▶</button>` : ""}
-        ${rem ? `<div class="remote-badge">${icon("key")} Host remote</div>` : `<span class="dock-label">HOST</span>${orderControls().filter(x => x.a !== "oGot").map(x => `<button class="dbtn ${x.kind}" data-act="act" data-v="${x.a}:${x.v ?? ""}">${esc(x.label)}</button>`).join("")}`}
+        ${`${rem ? `<div class="remote-badge">${icon("key")} Host remote</div>` : `<span class="dock-label">HOST</span>`}${orderControls().filter(x => x.a !== "oGot").map(x => `<button class="dbtn ${x.kind}" data-act="act" data-v="${x.a}:${x.v ?? ""}">${esc(x.label)}</button>`).join("")}`}
       </div>
-      <button class="back-btn" data-act="home">${icon("home")}</button>
+      <button class="back-btn" data-act="home" aria-label="Menu">${icon("home")}</button>
     </div>`;
     const tl = document.getElementById("tvOrder");
     if (tl && tvT !== null) dragSort(tl, ids => { O.tvSeq = ids.map(Number); audio.play("pop", { vol: 0.4 }); render(); });
@@ -1900,15 +1958,15 @@ screens.arcade = {
     const c = A.deck[A.i], rem = remoteOn();
     stage.innerHTML = `<div class="scene arcade">
       <div class="spot-l"></div><div class="spot-r"></div>
-      <header class="scorebar">${[0, 1].map(t => `<div class="pod t${t} ${A.team === t ? "lit" : ""}"><div class="pod-name">${esc(tName(t))}</div><div class="pod-score"><span>${A.scores[t]}</span></div></div>`).join(`<div class="bank-pod"><small>Question</small><b>${A.i + 1}</b><em>of ${A.deck.length}</em></div>`)}</header>
+      <header class="scorebar">${[0, 1].map(t => `<div class="pod t${t} ${A.team === t ? "lit" : ""}"><div class="pod-name">${esc(tName(t))}</div><div class="pod-score"><span>${A.scores[t]}</span></div></div>`).join(`<div class="bank-pod"><small class="unit">Question</small><b>${A.i + 1}</b><em>of ${A.deck.length}</em></div>`)}</header>
       <section class="ac-card"><span class="ac-type">${esc(c.type)}</span><h2>${esc(c.q)}</h2><div id="clockSlot" class="ac-clock">${timerHTML()}</div></section>
       <section class="ac-choices ${c.choices.length === 2 ? "two" : ""}">${c.choices.map((ch, i) => {
         const cls = A.picked === null ? "" : i === c.answer ? "right" : i === A.picked ? "wrong" : "dim";
         return `<button class="ac-choice ${cls}" data-act="act" data-v="arcPick:${i}" style="--d:${i}"><b>${"ABCD"[i]}</b><span>${esc(ch)}</span></button>`; }).join("")}</section>
       <footer class="lower-third"><div class="lt-left"><span class="lt-tag">${A.picked === null ? esc(tName(A.team)) : "ANSWER"}</span><p>${A.picked === null ? `<b>${esc(tName(A.team))}</b>, pick on your phones or say it out loud!` : `${A.by ? `<b>${esc(A.by)}</b> picked ${"ABCD"[A.picked] || "nothing"}. ` : ""}${esc(c.note)}`}</p></div>
-        ${A.picked !== null && !rem ? `<button class="dbtn gold big" data-act="act" data-v="arcNext:">${A.i === A.deck.length - 1 ? "Final results ▶" : "Next question ▶"}</button>` : ""}</footer>
+        ${A.picked !== null ? `<button class="dbtn gold big" data-act="act" data-v="arcNext:">${A.i === A.deck.length - 1 ? "Final results ▶" : "Next question ▶"}</button>` : ""}</footer>
       ${rem ? `<div class="remote-badge">${icon("key")} Host remote</div>` : ""}
-      <button class="back-btn" data-act="home">${icon("home")}</button>
+      <button class="back-btn" data-act="home" aria-label="Menu">${icon("home")}</button>
     </div>`;
   }
 };
@@ -1941,13 +1999,15 @@ screens.results = {
     audio.music("win", { then: "menu" }); audio.play("victory");
     if (r.winner !== null && r.winner !== undefined || r.won) { setTimeout(() => audio.play("cheer", { vol: 0.6 }), 200); setTimeout(() => audio.play("applause", { vol: 0.6 }), 1200); strobe("party", 6000); }
     const champ = r.winner !== null && r.winner !== undefined;
-    if (r.kind === "survey" && champ) { setTimeout(() => audio.voice("vo-winner"), 700); setTimeout(() => audio.voice("vo-congrats"), 3500); }
+    if (GN && r.kind !== "night") { if (champ && !audio.voice("vo-game-won")) audio.play("levelup", { vol: 0.6 }); }
+    else if (r.kind === "night" && champ) { if (!audio.voice("vo-night-champions")) { setTimeout(() => audio.voice("vo-winner"), 700); setTimeout(() => audio.voice("vo-congrats"), 3500); } }
+    else if (r.kind === "survey" && champ) { setTimeout(() => audio.voice("vo-winner"), 700); setTimeout(() => audio.voice("vo-congrats"), 3500); }
     else if (champ || r.won) setTimeout(() => audio.voice("vo-congrats"), 700);
     else if (r.kind === "fast") setTimeout(() => audio.voice(r.scores?.[0] >= 170 ? "vo-well-tried" : "vo-better-luck"), 900);
     setTimeout(() => { confetti(180); confettiRain(5); }, 400);
   },
   render() {
-    const pods = R.kind === "fast" ? "" : R.kind === "night" ? [0, 1].map(t => `<div class="res-pod t${t} ${R.winner === t ? "champ" : ""}">${R.winner === t ? icon("crown") : ""}<span>${esc(tName(t))}</span><b>${R.scores[t]} ⭐</b></div>`).join("") : [0, 1].map(t => `<div class="res-pod t${t} ${R.winner === t ? "champ" : ""}">${R.winner === t ? icon("crown") : ""}<span>${esc(tName(t))}</span><b>${R.scores[t]}</b></div>`).join("");
+    const pods = R.kind === "fast" ? "" : R.kind === "night" ? [0, 1].map(t => `<div class="res-pod t${t} ${R.winner === t ? "champ" : ""}">${R.winner === t ? icon("crown") : ""}<span>${esc(tName(t))}</span><b>${R.scores[t]}</b><small class="stars">${"⭐".repeat(R.stars?.[t] || 0)} ${R.stars?.[t] || 0} game${R.stars?.[t] === 1 ? "" : "s"} won</small></div>`).join("") : [0, 1].map(t => `<div class="res-pod t${t} ${R.winner === t ? "champ" : ""}">${R.winner === t ? icon("crown") : ""}<span>${esc(tName(t))}</span><b>${R.scores[t]}</b></div>`).join("");
     stage.innerHTML = `<div class="scene results">
       ${rays()}
       <div class="trophy"><div class="trophy-glow"></div><img src="assets/trophy.jpg" alt=""></div>
@@ -1958,14 +2018,14 @@ screens.results = {
         : R.kind === "fast" ? `<div class="res-pod solo ${R.won ? "champ" : ""}"><span>Fast Money total</span><b>${R.scores[0]}</b></div>` : `<div class="res-pods">${pods}</div>`}
       ${R.history?.length || R.mvp ? `<div class="res-rounds">${(R.history || []).map(h => `<span class="t${h.team}"><em>R${h.round}${h.mult > 1 ? ` ×${h.mult}` : ""}</em>${esc(tName(h.team))} +${h.pts}${h.stolen ? " (steal)" : ""}</span>`).join("")}
         ${R.mvp ? `<span class="mvp">${icon("star")} MVP: ${esc(R.mvp.name)} · ${R.mvp.pts} pts</span>` : ""}</div>` : ""}
-      ${GN ? `<div class="night-tally"><span>${icon("crown")} Game Night</span>${[0, 1].map(t => `<b class="t${t}">${esc(tName(t))} ${"⭐".repeat(GN.stars[t]) || "·"}</b>`).join("")}<em>Game ${GN.i + 1} of ${NIGHT.length}</em></div>` : ""}
-      ${R.kind === "night" ? `<div class="night-log">${R.nightLog.map(l => `<span class="${l.winner === null ? "" : "t" + l.winner}">${esc(gameName(l.k))}<em>${l.winner === null ? "Tie" : esc(tName(l.winner))}</em></span>`).join("")}</div>` : ""}
+      ${GN ? `<div class="night-tally"><span>${icon("crown")} Game Night</span>${[0, 1].map(t => `<b class="t${t}">${esc(tName(t))} ${GN.totals?.[t] ?? 0}</b>`).join("")}<em>total after game ${GN.i + 1} of ${NIGHT.length}</em></div>` : ""}
+      ${R.kind === "night" ? `<div class="night-log">${R.nightLog.map(l => `<span class="${l.winner === null ? "" : "t" + l.winner}">${esc(gameName(l.k))}<em>${l.pts ? `${l.pts[0]} – ${l.pts[1]}` : l.winner === null ? "Tie" : esc(tName(l.winner))}</em></span>`).join("")}</div>` : ""}
       <div class="res-actions">
         ${GN ? `<button class="btn gold xl" data-act="nightNext">${icon("play")} ${GN.i < NIGHT.length - 1 ? `Next: ${esc(gameName(NIGHT[GN.i + 1]))}` : "Crown the champion"}</button>`
           : R.kind === "night" ? `<button class="btn gold xl" data-act="lobby" data-v="night">${icon("play")} New Game Night</button>` : `<button class="btn gold xl" data-act="again">${icon("play")} Play again</button>`}
         ${R.kind === "survey" && !GN ? `<button class="btn red xl" data-act="fastFromResults">${icon("bolt")} Fast Money</button>` : ""}
         ${R.kind === "fast" ? `<button class="btn red xl" data-act="fmAll">${icon("star")} See all the answers</button>` : ""}
-        <button class="btn ghost xl" data-act="home">${icon("home")} Menu</button>
+        <button class="btn ghost xl" data-act="home" aria-label="Menu">${icon("home")} Menu</button>
       </div>
     </div>`;
   }
@@ -1992,27 +2052,38 @@ actions.again = () => startGameKind(R.kind);
    ========================================================= */
 let GN = null;
 const NIGHT = ["survey", "fact", "emoji", "carol", "order", "who"];
-function startNight() { GN = { i: 0, stars: [0, 0], log: [] }; nightGame(); }
+function startNight() { GN = { i: 0, stars: [0, 0], totals: [0, 0], log: [] }; nightGame(); }
 async function nightGame() {
   const k = NIGHT[GN.i];
   audio.play("timpani"); strobe("gold", 2200);
   await card(`<div class="round-card night-card"><div class="rc-kicker">Game Night · game ${GN.i + 1} of ${NIGHT.length}</div>
     <div class="rc-coin emo-coin"><span>⭐</span></div><div class="rc-title">${esc(gameName(k))}</div>
-    <div class="rc-sub">${esc(tName(0))} ${GN.stars[0]} ⭐ · ${esc(tName(1))} ${GN.stars[1]} ⭐</div></div>`, "round", 2600);
-  if (GN) startGameKind(k);
+    <div class="rc-sub">${GN.i ? `Game Night total: ${esc(tName(0))} ${GN.totals[0]} · ${esc(tName(1))} ${GN.totals[1]}` : "Every point counts toward tonight's champion"}</div></div>`, "round", 2600);
+  if (GN) { GN._moving = false; startGameKind(k); }
 }
-/* called when a game's results appear during Game Night: the winner gets a star (once) */
+/* called when a game's results appear during Game Night (once per game): its points go on the running total,
+   its winner gets a star. The Game Night champion is the team with the most points after game 6. */
 function nightRecord(r) {
-  if (!GN || r.kind === "night" || GN.log[GN.i]) return;
-  GN.log[GN.i] = { k: NIGHT[GN.i], winner: r.winner ?? null };
-  if (r.winner === 0 || r.winner === 1) GN.stars[r.winner]++;
+  if (!GN || r.kind === "night") return;
+  GN.totals ||= [0, 0];
+  if (!GN.log[GN.i]) {
+    const pts = r.scores?.length === 2 ? r.scores.map(x => +x || 0) : [0, 0];
+    GN.log[GN.i] = { k: NIGHT[GN.i], winner: r.winner ?? null, pts };
+    if (r.winner === 0 || r.winner === 1) GN.stars[r.winner]++;
+    GN.totals = GN.totals.map((t, i) => t + pts[i]);
+  }
+  // this is one game of six: no "champions" yet
+  r.sub = `Wins game ${GN.i + 1} of ${NIGHT.length} · Game Night total: ${tName(0)} ${GN.totals[0]}, ${tName(1)} ${GN.totals[1]}`;
+  if (r.winner === null || r.winner === undefined) r.sub = `Game ${GN.i + 1} of ${NIGHT.length} is a tie · Game Night total: ${tName(0)} ${GN.totals[0]}, ${tName(1)} ${GN.totals[1]}`;
 }
 actions.nightNext = () => {
-  if (!GN) return;
+  if (!GN || screen !== "results" || GN._moving) return;
+  GN._moving = true;
   if (GN.i < NIGHT.length - 1) { GN.i++; audio.play("whoosh"); return nightGame(); }
-  const st = GN.stars, w = st[0] === st[1] ? null : st[0] > st[1] ? 0 : 1, log = GN.log;
+  const tot = GN.totals || [0, 0], w = tot[0] === tot[1] ? null : tot[0] > tot[1] ? 0 : 1, log = GN.log, stars = GN.stars;
   GN = null;
-  go("results", { kind: "night", winner: w, scores: st, nightLog: log, title: w === null ? "It's a TIE!" : `${tName(w)} win Game Night!`, sub: `Final stars: ${st[0]} to ${st[1]}` });
+  go("results", { kind: "night", winner: w, scores: tot, stars, nightLog: log, title: w === null ? "It's a TIE!" : `${tName(w)} win Christmas!`,
+    sub: w === null ? `Both teams: ${tot[0]} points` : `Game Night champions · ${tot[w]} points to ${tot[1 - w]}` });
 };
 actions.fastFromResults = () => startFast(R.winner ?? 0);
 
@@ -2031,9 +2102,9 @@ screens.how = {
     ];
     stage.innerHTML = `<div class="scene how">${rays()}<h1 class="how-title">How to Play</h1>
       <div class="how-grid">${steps.map(([ic, h, p], i) => `<article style="--d:${i}">${ic}<h3>${h}</h3><p>${p}</p></article>`).join("")}</div>
-      <p class="legal">Scripture quotations taken from The Holy Bible, New International Version® NIV®. Copyright © 1973, 1978, 1984, 2011 by Biblica, Inc.™ Used by permission. All rights reserved worldwide. · An original Bible Explorer Kids game, not affiliated with any TV program. Point values are for fun, not real survey results.</p>
+      <p class="legal">Scripture quotations are from the King James Version (public domain). Other Bible references are summarized in our own words. · An original Bible Explorer Kids game, not affiliated with any TV program. Point values are for fun, not real survey results.</p>
       <button class="btn gold xl" data-act="lobby" data-v="survey">${icon("play")} Let's play</button>
-      <button class="back-btn" data-act="home">${icon("home")}</button></div>`;
+      <button class="back-btn" data-act="home" aria-label="Menu">${icon("home")}</button></div>`;
   }
 };
 
@@ -2089,7 +2160,7 @@ function playerView(pid) {
     const mine = me && fmMayAnswer(me);
     q = fmLive() ? F.qs[F.qi].q : "";
     answerNow = !!mine;
-    status = fmLive() ? (mine ? `FAST MONEY! Question ${F.qi + 1} of 5` : `${fmPlayer(fmPl())} is playing Fast Money!`) : F.phase === "intro" ? `${tName(F.team)} is up for Fast Money!` : "Survey says… watch the TV!";
+    status = fmLive() ? (mine ? `FAST MONEY! Question ${F.qi + 1} of 5` : fmPl() === 1 && !fmPlayers()[1] && me?.team === F.team ? "Player 2 is answering on the main screen. No peeking!" : `${fmPlayer(fmPl())} is playing Fast Money!`) : F.phase === "intro" ? `${tName(F.team)} is up for Fast Money!` : "Survey says… watch the TV!";
     tone = mine ? "hot" : "idle";
   }
   if (screen === "arcade" && A) {
@@ -2131,7 +2202,9 @@ function hostView() {
   if (screen === "fast" && F) Object.assign(v, { stage: F.phase, prompt: fmLive() ? `${fmPlayer(fmPl())} · Q${F.qi + 1}: ${F.qs[F.qi].q}` : F.phase.startsWith("rev") ? "Reveal each answer. If a match looks wrong, fix it below." : "Fast Money", controls: fmControls(), total: fmTotal(),
     fmAnswers: fmLive() ? F.qs[F.qi].a.map(([t, p]) => `${t} · ${p}`) : null });
   if (screen === "arcade" && A) { const c = A.deck[A.i]; Object.assign(v, { q: c.q, prompt: `${tName(A.team)} answering`, choices: c.choices.map((t, i) => ({ t, ok: i === c.answer })), picked: A.picked, controls: A.picked === null ? c.choices.map((t, i) => ({ a: "arcPick", v: i, label: `${"ABCD"[i]}. ${t}${i === c.answer ? "  ★" : ""}`, kind: i === c.answer ? "ans ok" : "ans" })) : [{ a: "arcNext", label: "Next question ▶", kind: "gold" }] }); }
-  if (screen === "results") v.controls = [{ a: "again", label: "Play again", kind: "gold" }, ...(R?.kind === "survey" ? [{ a: "fastFromResults", label: "Fast Money", kind: "red" }] : []), { a: "menu", label: "Menu", kind: "ghost" }];
+  if (screen === "results") v.controls = GN ? [{ a: "nightNext", label: GN.i < NIGHT.length - 1 ? `Next: ${gameName(NIGHT[GN.i + 1])} ▶` : "Crown the champion ▶", kind: "gold" }, { a: "menu", label: "End Game Night", kind: "ghost" }]
+    : R?.kind === "night" ? [{ a: "newNight", label: "New Game Night", kind: "gold" }, { a: "menu", label: "Menu", kind: "ghost" }]
+    : [{ a: "again", label: "Play again", kind: "gold" }, ...(R?.kind === "survey" ? [{ a: "fastFromResults", label: "Fast Money", kind: "red" }] : []), { a: "menu", label: "Menu", kind: "ghost" }];
   if (screen === "lobby") v.controls = [{ a: "startGameRemote", label: "Start the show ▶", kind: "gold" }];
   if (screen === "carol" && C) Object.assign(v, { prompt: `Now playing (only you can see): ${carolNow().title}`, controls: carolControls() });
   if (screen === "emoji" && E) Object.assign(v, { prompt: `${cfg().title} · answer (only you can see): ${emojiNow().a}`, q: E.kind === "emoji" ? emojiNow().e.join(" ") : "", controls: emojiControls() });

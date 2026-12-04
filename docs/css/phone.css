@@ -200,3 +200,5 @@ input:focus{border-color:var(--gold)}
 .mt-note{margin:0;font:600 13px Inter;color:#ffffffa0}
 .mic-btn.big{min-height:58px;padding:0 26px;font-size:19px;width:auto}
 .mic-test .mic-btn.big{flex:none;height:58px}
+/* v23: zoom is allowed again; buttons still ignore double-tap zoom */
+button,input,a{touch-action:manipulation}

@@ -345,3 +345,52 @@ body.portrait .bcard.bcard-vs .vs-card{width:1600px;max-width:none;height:900px;
 body.portrait .steal-card b{font-size:190px}
 body.portrait .steal-card small{max-width:1050px;white-space:normal;text-align:center}
 body.portrait .bcard.bcard-vs .bcard-body{width:1600px !important;margin-left:-800px !important;transform:translateY(-50%) scale(calc(.47 * var(--gwn) / 760)) !important}
+
+/* ---------- v22: settings fit without scrolling (each choice on one row); bigger lobby QR ---------- */
+body.portrait .panel-card{max-height:none;overflow:visible;gap:16px;padding:28px 24px}
+body.portrait .panel-card:not(.gate) .row{position:static;margin:6px 0 0;padding:0;background:none}
+body.portrait .panel-card label{gap:6px;font-size:20px;letter-spacing:.12em}
+body.portrait .seg{flex-wrap:nowrap;gap:6px;padding:5px}
+body.portrait .seg button{flex:1 1 0;min-width:0;padding:4px 2px;font-size:21px;line-height:1.1}
+body.portrait .seg-note{font-size:16px}
+body.portrait .lobby .join-card .qr{width:min(430px,calc(var(--gh) * .27));height:min(430px,calc(var(--gh) * .27))}
+body.short .lobby .join-card .qr{width:300px;height:300px}
+body.portrait .lobby .code-line span:first-child{font-size:20px}
+body.portrait .lobby .code-line span:last-child{font-size:24px}
+body.portrait .qr-big-code{width:calc(var(--gw) - 80px);height:calc(var(--gw) - 80px)}
+body.portrait .bcard.bcard-qrbig .bcard-body{width:var(--gw) !important;margin-left:calc(var(--gw) / -2) !important;transform:translateY(-50%) !important}
+
+/* ---------- v23: small labels never under ~12 real pixels; quiz screens on phones held sideways ---------- */
+body.portrait .scorebar{grid-template-columns:1fr 168px 1fr}
+body.short .scorebar{grid-template-columns:1fr 156px 1fr}
+body.portrait .bank-pod small{font-size:max(16px,calc(12px / var(--s)));letter-spacing:0;line-height:1}
+body.portrait .bank-pod em{font-size:max(18px,calc(11px / var(--s)))}
+body.portrait .qbar span,body.portrait .ac-type,body.portrait .emoji-cat,body.portrait .pod-label,body.portrait .lock{font-size:max(18px,calc(12px / var(--s)));letter-spacing:.04em}
+body.portrait .lt-left p,body.portrait .quiz .lt-left p{font-size:max(26px,calc(13.5px / var(--s)));-webkit-line-clamp:4}
+body.portrait .quiz .lower-third,body.portrait .arcade .lower-third{top:auto}
+body.small-wide .quiz .ac-card{top:126px;height:178px}
+body.small-wide .quiz .ac-choices{top:318px;gap:14px}
+body.small-wide .quiz .ac-choices.ff .ac-choice{height:132px}
+body.small-wide .quiz .ac-choices:not(.ff) .ac-choice{height:112px}
+body.small-wide .quiz .lower-third{top:594px;height:96px}
+body.small-wide .lt-left p{font-size:28px}
+body.small-wide .scorebar{grid-template-columns:1fr 220px 1fr}
+body.small-wide .bank-pod small{font-size:calc(11px / var(--s));letter-spacing:0}
+body.portrait .bank-pod small{font-size:22px;letter-spacing:0;white-space:nowrap}
+body.short .bank-pod small{font-size:20px}
+body.small-wide .bank-pod small{font-size:24px;letter-spacing:0;white-space:nowrap}
+body.small-wide .quiz .ac-type{margin-top:6px}
+/* upright: the round's name is in the question box, so the score bar's middle box shows just "1 of 10" (big enough to read) */
+body.portrait .bank-pod small.unit,body.portrait .bank-pod .lg{display:none}
+body.portrait .bank-pod small{font-size:max(22px,calc(12px / var(--s)))}
+body.portrait .bank-pod em{font-size:max(20px,calc(12px / var(--s)))}
+body:not(.portrait):not(.small-wide) .host-show,body:not(.portrait):not(.small-wide) .lock-btn{min-height:min(var(--tap),64px)}
+body.portrait .host-show,body.portrait .lock-btn,body.small-wide .host-show,body.small-wide .lock-btn{min-height:var(--tap)}
+/* upright lobby footer: host box, then Lock room + mic test side by side, then the start button */
+body.portrait .lobby-foot{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+body.portrait .lobby-foot .host-qr{grid-column:1/3}
+body.portrait .lobby-foot .start-wrap{display:contents}
+body.portrait .lobby-foot .lock-btn,body.portrait .lobby-foot .mic-check{grid-column:auto;font-size:22px;padding:6px 10px;white-space:nowrap}
+body.portrait .lobby-foot .start-warn,body.portrait .lobby-foot [data-act=startGame]{grid-column:1/3}
+body.short .host-qr small{display:none}
+body.short .host-show{font-size:20px;padding:6px 14px}
