@@ -1,6 +1,6 @@
 // Phone controller: a player's team buzzer, or the host's secret answer remote.
-import { Client } from "./net.js?v=25";
-import { dragSort } from "./dragsort.js?v=25";
+import { Client } from "./net.js?v=26";
+import { dragSort } from "./dragsort.js?v=26";
 
 const $ = s => document.querySelector(s);
 const app = $("#app");
@@ -14,6 +14,7 @@ let code = (qs.get("r") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5);
 const hostKey = qs.get("h");
 const role = hostKey ? "host" : "player";
 let client = null, state = null, link = "idle", step = "name", fixOpen = false, fixRow = null;
+window.__P = { get state() { return state; }, log: [], send: m => client?.send(m) };   // read by the QA tests
 
 /* ---------- tiny phone audio (synth, no files) ---------- */
 let ctx = null;
@@ -32,7 +33,7 @@ function connect() {
   client = new Client({
     code, role, key: hostKey,
     onStatus: s => { link = s; render(); },
-    onState: s => { const prev = state; state = s; react(prev, s); if (!s.answer || prev?.q !== s.q) sent = false; render(); },
+    onState: s => { const prev = state; state = s; (window.__P.log ||= []).push(s); if (window.__P.log.length > 400) window.__P.log.shift(); react(prev, s); if (!s.answer || prev?.q !== s.q) sent = false; render(); },
     onMessage: m => { if (m.t === "result") showResult(m); if (m.t === "denied") { denied = m.why; render(); } }
   });
   client.name = store.get("name", "");
@@ -66,12 +67,14 @@ function renderCode() {
   $("#f").onsubmit = e => { e.preventDefault(); const v = $("#c").value.toUpperCase().replace(/[^A-Z]/g, ""); if (v.length === 5) { code = v; history.replaceState(null, "", `?r=${code}`); connect(); render(); } };
 }
 function renderName() {
+  const typing = $("#n"), keep = typing ? typing.value : null, focused = document.activeElement === typing;   // a redraw (link status) must not wipe what's typed
   app.className = "screen center";
   app.innerHTML = `<div class="brand">Christmas Bible<b>Survey Showdown</b></div>
     <h1>What's your name?</h1>
     <form id="f"><input id="n" maxlength="14" autocomplete="off" placeholder="Your name" value="${esc(store.get("name", "") || lastName())}"><button class="big-btn gold">Next</button></form>
     ${linkLine()}`;
-  $("#n").focus();
+  if (keep !== null) $("#n").value = keep;
+  if (focused || keep === null) $("#n").focus();
   $("#f").onsubmit = e => { e.preventDefault(); unlock(); const v = $("#n").value.trim().slice(0, 14) || "Player"; store.set("name", v); client.name = v; client.hello(); step = "team"; render(); };
 }
 function renderTeam() {
@@ -102,7 +105,7 @@ function renderPlayer() {
     app.querySelectorAll(".pp-btn").forEach(b => b.onclick = () => { unlock(); vib(50); client.send({ t: "choose", v: b.dataset.v }); app.querySelectorAll(".pp-btn").forEach(x => x.disabled = true); b.classList.add("chosen"); });
     return;
   }
-  const btn = s.buzz === "ready" ? `<button class="buzzer live" id="bz"><span>BUZZ!</span></button>`
+  const btn = s.buzz === "ready" ? `<button class="buzzer live ${s.buzzLabel ? "lbl" : ""}" id="bz"><span>${esc(s.buzzLabel || "BUZZ!")}</span></button>`
     : s.buzz === "won" ? `<div class="buzzer won"><span>FIRST!</span></div>`
     : s.buzz === "lost" ? `<div class="buzzer lost"><span>Too slow</span></div>`
     : `<div class="buzzer idle"><span>${team === null || team === undefined ? "…" : "Watch<br>the TV"}</span></div>`;
@@ -115,7 +118,7 @@ function renderPlayer() {
     <footer class="p-foot">${linkLine()}<button class="link" id="sw">Switch team</button></footer>`;
   $("#micTest")?.addEventListener("click", micTest);
   const bz = $("#bz");
-  if (bz) bz.addEventListener("pointerdown", e => { e.preventDefault(); unlock(); bz.classList.add("hit"); vib(70); beep(330, 660, 0.15); client.send({ t: "buzz" }); }, { once: true });
+  if (bz) bz.addEventListener("pointerdown", e => { e.preventDefault(); unlock(); bz.classList.add("hit"); vib(70); beep(330, 660, 0.15); client.send({ t: s.buzzMsg || "buzz" }); }, { once: true });
   $("#sw").onclick = () => { store.set("team-" + code, null); client.team = null; state = { ...state, team: null }; renderTeam(); };
 }
 
@@ -303,7 +306,7 @@ function renderHost() {
   } else body = `<p class="h-prompt">${s.screen === "lobby" ? "Players are joining. Start when everyone's in!" : s.screen === "results" ? "Game over! Pick what's next:" : "Use the TV to choose a game."}</p>`;
   app.innerHTML = `<header class="h-top"><b>Host Remote</b><small>Answers are only on your phone</small></header>
     ${body}
-    <div class="h-ctl">${ctl.map(c => `<button class="h-btn ${c.kind || ""}" data-a="${c.a}" data-v="${c.v ?? ""}">${esc(c.label)}</button>`).join("")}</div>
+    <div class="h-ctl">${ctl.map(c => `<button class="h-btn ${c.kind || ""}" data-a="${c.a}" data-v="${esc(c.v ?? "")}" ${c.off ? "disabled" : ""}>${esc(c.label)}</button>`).join("")}</div>
     ${linkLine()}`;
   if (fixOpen && s.fmFixRows?.length) {   // deliberate correction panel (never mixed in with the reveal button)
     const row = s.fmFixRows.find(r => r.q === fixRow);

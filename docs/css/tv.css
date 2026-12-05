@@ -975,3 +975,28 @@ body.gating #viewport{display:block!important;z-index:20}
 body[data-link="reconnecting"]::after,body[data-link="connecting"]:not([data-screen="cover"]):not([data-screen="home"])::after{content:"Reconnecting phones…";position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:95;
   padding:6px 16px;border-radius:999px;font:800 14px Inter;color:#3d2400;background:#ffd86a;box-shadow:0 4px 14px #0009;animation:blink 1s ease-in-out infinite alternate}
 .remote-badge + .dbtn,.remote-badge ~ .dbtn{margin-left:4px}
+/* v26: Fast Money nomination (one shared choice with the host remote), handoff screen, Bible Challenge nominate */
+.fm-intro:has(.fm-nom){gap:12px}
+.fm-intro:has(.fm-nom) h1{font-size:104px}
+.fm-intro:has(.fm-nom) p{font-size:28px}
+.fm-nom{display:flex;flex-direction:column;gap:10px;width:min(1360px,94%)}
+.fm-slot{display:flex;align-items:center;gap:16px;padding:10px 16px;border-radius:18px;background:#0b1430cc;border:2px solid #ffffff1f}
+.fm-slot-h{flex:none;min-width:190px;text-align:left;font:900 30px Cinzel,serif;color:var(--gold2)}
+.fm-slot-h em{display:block;font:700 18px Inter;color:#9fb0cf;font-style:normal}
+.fm-chips{display:flex;flex-wrap:wrap;gap:8px}
+.fm-chips button{padding:9px 20px;border-radius:999px;font:800 24px Inter;color:var(--cream);background:#1d2c55;border:3px solid #ffffff30}
+.fm-chips button.on{color:#3d2400;background:linear-gradient(180deg,#fff1b8,#f0b840 60%,#c38420);border-color:#fff6}
+.fm-chips button.other{opacity:.45}
+.fm-chips button.ghost{background:transparent;font-size:19px;color:#9fb0cf}
+.fm-chips button.ghost.on{color:#3d2400}
+.fm-warn{font-size:22px!important;color:#ff9aa5!important}
+.fm-ready .fm-hand{font-size:46px!important}
+.fm-ready .fm-hand b{color:var(--gold2)}
+.fm-ready .fm-tap{padding:14px 30px;border-radius:999px;background:#0b1430dd;border:3px solid var(--gold);font-size:30px!important;animation:pulse 1.6s ease-in-out infinite}
+.dbtn:disabled{opacity:.45;filter:grayscale(.5);cursor:not-allowed}
+.arc-nom{display:flex;flex-wrap:wrap;gap:8px;max-width:46%;justify-content:flex-end}
+.arc-nom .dbtn{padding:8px 16px;font-size:20px}
+.pause-card .row{flex-wrap:wrap;justify-content:center}
+.fm-chips button,.arc-nom .dbtn{min-height:var(--tap,44px);min-width:var(--tap,44px)}
+.fm-chips button.ghost{font-size:22px}
+.fm-chips button.ghost.on{color:#3d2400;background:linear-gradient(180deg,#fff1b8,#f0b840 60%,#c38420)}

@@ -394,3 +394,10 @@ body.portrait .lobby-foot .lock-btn,body.portrait .lobby-foot .mic-check{grid-co
 body.portrait .lobby-foot .start-warn,body.portrait .lobby-foot [data-act=startGame]{grid-column:1/3}
 body.short .host-qr small{display:none}
 body.short .host-show{font-size:20px;padding:6px 14px}
+/* v26 */
+body.portrait .fm-slot{flex-direction:column;align-items:stretch}
+body.portrait .fm-slot-h{min-width:0;text-align:center}
+body.portrait .fm-chips{justify-content:center}
+body.portrait .fm-chips button{min-height:var(--tap);min-width:var(--tap)}
+body.portrait .arc-nom{max-width:100%;justify-content:center}
+body.portrait .arc-nom .dbtn{min-height:var(--tap)}

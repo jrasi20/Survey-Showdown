@@ -6,7 +6,7 @@ with its own identity) and plays real rounds through the real room connection.
 Checks: lobby start check with empty teams, joining, duplicate names, ready counts,
 reload-reconnect (same identity, no duplicate seat), a phone dropping offline (shown as
 "reconnecting", then back), portrait <-> landscape rotation, Fact or Fiction with every
-phone answering at once, Emoji Pictionary buzz + wrong answer + instant second chance,
+phone answering at once, Emoji Pictionary buzz + wrong answer + steal claim (one answerer),
 Put It in Order from both teams, and a simultaneous face-off buzz in Survey Showdown.
 
 Usage (from the repo folder):
@@ -146,12 +146,20 @@ class Suite:
         a0.wait_for_selector("#bz", timeout=10000)
         a0.dispatch_event("#bz", "pointerdown")
         self.check("Phone buzz reaches the TV", self.wait_tv("window.__CSS.E.buzz === 0 && window.__CSS.E.stage === 'answer'", 10))
+        if not self.wait_page(a0, "!!document.getElementById('ans')", 10):
+            print("  DEBUG", self.tv_eval("({st: window.__CSS.E.stage, buzz: window.__CSS.E.buzz, pid: window.__CSS.E.buzzPid, P: window.__CSS.P && window.__CSS.P.name, away: window.__CSS.roster.filter(p => p.away).map(p => p.name)})"), a0.evaluate("[sessionStorage.getItem('css-pid'), window.__P.state && window.__P.state.status]"))
         a0.wait_for_selector("#ans", timeout=8000); a0.fill("#ans", "zebra pancakes"); a0.click(".send-btn")
-        self.check("Wrong answer hands the other team the answer box", self.wait_tv("window.__CSS.E.steal && window.__CSS.E.buzz === 1", 10))
-        boxes = [bool(self.wait_page(p["page"], "!!document.getElementById('ans')", 8)) for p in self.team(1)]
-        self.check("Every phone on the other team can answer now", all(boxes), f"{sum(boxes)}/{len(boxes)}")
+        self.check("Wrong answer opens a STEAL claim for the other team", self.wait_tv("window.__CSS.E.steal && window.__CSS.E.stage === 'claim' && window.__CSS.E.claimTeam === 1", 10))
+        b = self.team(1)[-1]["page"]; b.wait_for_selector("#bz", timeout=8000)
+        b.dispatch_event("#bz", "pointerdown")
+        bz = [bool(self.wait_page(p["page"], "window.__P.log.some(s => s.buzzLabel === 'STEAL!' && s.buzz === 'ready')", 3)) for p in self.team(1)]
+        self.check("Every phone on the other team got the STEAL buzzer", all(bz), f"{sum(bz)}/{len(bz)}")
+        self.wait_tv("window.__CSS.E.stage === 'answer' && window.__CSS.E.buzz === 1", 8)
+        mine = bool(self.wait_page(b, "!!document.getElementById('ans')", 6))
+        others = sum(p["page"].evaluate("!!document.getElementById('ans')") for p in self.team(1)[:-1])
+        self.check("Only the player who claimed the steal can answer", mine and others == 0, f"claimer box {mine}, other boxes {others}")
         answer = self.tv_eval("window.__CSS.E.deck[window.__CSS.E.i].a")
-        b = self.team(1)[-1]["page"]; b.fill("#ans", answer); b.click(".send-btn")
+        b.fill("#ans", answer); b.click(".send-btn")
         self.check("Second-chance team scores", self.wait_tv("window.__CSS.E.stage === 'reveal' && window.__CSS.E.scores[1] > 0", 10))
 
     def order_round(self):

@@ -3,13 +3,14 @@
     pip install -r qa/requirements.txt && python -m playwright install chromium
     set SHOWDOWN_CODE=<access code>              (PowerShell: $env:SHOWDOWN_CODE="...")
     python -I qa/run_all.py            # everything (about 25 minutes)
-    python -I qa/run_all.py --quick    # data + matcher + 1 player per team + iPhone host screens (about 5 minutes)
+    python -I qa/run_all.py --quick    # data + matcher + 1 player per team + control spec + iPhone host screens (about 8 minutes)
 
 Checks, in order:
   data      every module loads without errors; survey boards total 100; ids unique; counts match README
   features  question theme, Fast Money fairness + spelling, face-off banner, host code hidden, one host, room lock
   matcher   every answer matches itself; filler words match nothing; typos/speech mix-ups still count; carol titles
   multi     real phones join and play (1, 3 and 5 per team)
+  control   who may buzz / claim / choose / answer, with 6 phones per team (Fast Money, Survey, Bible Challenge, buzz rounds)
   refresh   TV refresh: same room, phones rejoin, game continues with scores
   dropouts  TV loses its server link 3 ways / host phone drops mid-Game-Night: room heals, TV keeps working
   host      every host screen at 8 screen sizes: buttons at least 44 px, on screen, not covered
@@ -66,9 +67,11 @@ def main():
     results = {"data + matcher": data_and_matcher(), "rules + safety": run("feature_checks.py")}
     if a.quick:
         results["multiplayer"] = run("multiplayer_test.py", "--sizes", "1")
+        results["control spec"] = run("control_spec_test.py")
         results["host screens"] = run("host_touch_test.py", "--sizes", "iphone")
     else:
         results["multiplayer"] = run("multiplayer_test.py", "--sizes", "1,3,5")
+        results["control spec"] = run("control_spec_test.py")
         results["refresh"] = run("refresh_test.py")
         results["dropouts"] = run("dropout_test.py")
         results["host screens"] = run("host_touch_test.py")
