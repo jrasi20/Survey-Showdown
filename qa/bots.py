@@ -1,3 +1,5 @@
+from pathlib import Path
+import tempfile
 """Robot players for a live practice game: N phones per team join YOUR room and play by themselves.
 
 You host on the TV (and your host phone). The robots buzz, claim, choose Play/Pass, tap I'M READY,
@@ -154,13 +156,18 @@ def main():
                 pg.wait_for_selector(f'.team-btn[data-team="{t}"]', timeout=30000); pg.click(f'.team-btn[data-team="{t}"]')
                 bots[name.lower()] = (name, pg, t); print(f"joined: {name} (team {t + 1})", flush=True)
         print(f"\nAll {len(bots)} robots are in room {room}. Commands go in {cmd}", flush=True)
-        wall = ROOT / "_wall"; start_wall(wall); log, last, n = [], [None], 0
+        wall = Path(tempfile.gettempdir()) / "showdown_wall"   # outside OneDrive: its sync locks files mid-write
+        start_wall(wall); log, last, n = [], [None], 0
         print("Phone wall: http://localhost:8765", flush=True)
         while True:
-            n += 1; update_wall(wall, bots, log, last, n)
+            n += 1
+            try: update_wall(wall, bots, log, last, n)
+            except OSError as e: print("wall update skipped:", e, flush=True)
             try: lines = [l.strip() for l in cmd.read_text(encoding="utf-8").splitlines() if l.strip()]
             except Exception: lines = []
-            if lines: cmd.write_text("", encoding="utf-8")
+            if lines:
+                try: cmd.write_text("", encoding="utf-8")
+                except OSError: pass
             for l in lines:
                 verb, _, who = l.partition(" "); verb = verb.lower()
                 if verb == "quit": print("bye", flush=True); br.close(); return
