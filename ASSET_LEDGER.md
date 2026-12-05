@@ -50,7 +50,7 @@ aid, not legal advice.
 | 15 traditional carol recordings, 30-second clips | Jane, Pixabay | Songs are public domain; the recordings are under the Pixabay Content License (OK inside the game, as above). Keep each clip's Pixabay page link |
 | "Mary, Did You Know?" | Not used (song is under copyright, 1991) | Excluded |
 
-## Sound effects and voice lines (`docs/assets/audio/`, 69 files)
+## Sound effects and voice lines (`docs/assets/audio/`, 83 files)
 | What | Source | Confirm |
 |---|---|---|
 | Sound effects (buzzer, chime, strike, applause, cheer, gasp, etc.) | Moses game library + Jane, Pixabay | Same Pixabay license |

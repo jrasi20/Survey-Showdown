@@ -44,6 +44,8 @@ def main():
                 def see(tag):
                     nonlocal fails, total
                     pg.evaluate("document.querySelectorAll('canvas').forEach(c => c.style.visibility = 'hidden')")
+                    # measure the screen at rest: entrance animations (rise / scale-in) make buttons look small or off-screen mid-flight
+                    pg.evaluate("""() => Promise.race([Promise.all(document.getAnimations().filter(x => x.effect?.getComputedTiming().iterations !== Infinity).map(x => x.finished.catch(() => {}))), new Promise(r => setTimeout(r, 3000))])""")
                     m = pg.evaluate(MEASURE); pg.screenshot(path=str(SHOTS / f"host-{size}-{tag}.png")); total += 1
                     if m["bad"]: fails += 1; print(f"  [FAIL] {tag}: {'; '.join(m['bad'][:6])}", flush=True)
                 def settle(js, t=15):

@@ -5,7 +5,8 @@
 const SFX = ["click","reveal","top","strike","timeup","timpani","transition","coin","win","victory","steal","levelup","page","magic","whoosh","star","right","oops","pop","gong","nope","countdown","incorrect","chime","ooh","buzzer","clock","press","hover","cheer","applause","gasp"];
 const VO = ["vo-survey-says","vo-top-answer","vo-steal","vo-fast-money","vo-winner","vo-round","vo-welcome","vo-congrats","vo-great","vo-better-luck","vo-try-again",
   "vo-lobby","vo-faceoff","vo-buzzed","vo-play-or-pass","vo-strike1","vo-strike2","vo-strike3","vo-board-cleared","vo-steal-success","vo-final-round","vo-next-round","vo-times-up","vo-fm-reveal","vo-duplicate",
-  "vo-turn-bethlehem","vo-turn-nazareth","vo-next-question","vo-fm-player1","vo-fm-player2","vo-wrong","vo-need-200","vo-top-was","vo-well-tried","vo-correct","vo-fm-player1-30","vo-fm-player2-35","vo-game-won","vo-night-champions"];   // optional: play when the file exists
+  "vo-turn-bethlehem","vo-turn-nazareth","vo-next-question","vo-fm-player1","vo-fm-player2","vo-wrong","vo-need-200","vo-top-was","vo-well-tried","vo-correct","vo-fm-player1-30","vo-fm-player2-35","vo-game-won","vo-night-champions","vo-chose-play","vo-chose-pass",
+  "vo-rules-survey","vo-rules-arcade","vo-rules-carol","vo-rules-emoji","vo-rules-who","vo-rules-verse","vo-rules-zoom","vo-rules-fact","vo-rules-odd","vo-rules-order","vo-rules-night","vo-great-job"];   // optional: play when the file exists
 // music files are loudness-normalized to -16 LUFS, so these are true relative levels
 const MUSIC_VOL = { menu: 0.42, theme: 0.4, lobby: 0.34, game: 0.38, round: 0.3, win: 0.5, fastmoney: 0.32 };
 const MUSIC_FILE = { fastmoney: "round" };   // Fast Money reuses the drum loop
@@ -74,7 +75,16 @@ export const audio = {
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = b; g.gain.value = 1;
     src.connect(g).connect(sfxBus); src.start(start);
+    talking.add(src); src.onended = () => talking.delete(src);
     return true;
+  },
+  /** cut the announcer off (and anything queued), e.g. the rules when the host starts the game */
+  hush() {
+    if (!ctx) return;
+    talking.forEach(s => { try { s.stop(); } catch {} }); talking.clear();
+    voiceEnd = 0; duckUntil = 0;
+    const g = musicBus.gain, now = ctx.currentTime;
+    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(MUSIC_BUS, now + 0.3);
   },
   /** seconds until the announcer has finished everything queued (0 when quiet) */
   voiceLeft() { return ctx ? Math.max(0, voiceEnd - ctx.currentTime) : 0; },
@@ -174,6 +184,7 @@ function stopMusic() {
 }
 const MUSIC_BUS = 1;          // the music bus always returns to this level
 let duckUntil = 0;
+const talking = new Set();      // voice lines playing or queued, so hush() can stop them
 function duck(to, secs) {
   if (!ctx) return;
   const g = musicBus.gain, now = ctx.currentTime;

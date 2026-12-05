@@ -206,3 +206,8 @@ button,input,a{touch-action:manipulation}
 .buzzer.live.lbl span{font-size:clamp(30px,9vw,44px);line-height:1.05;padding:0 14px}
 .h-btn:disabled{opacity:.42;filter:grayscale(.5)}
 .h-btn.on{box-shadow:inset 0 0 0 3px var(--gold);filter:brightness(1.15)}
+/* v27: your-turn alert */
+.your-turn{position:fixed;inset:0;z-index:60;display:grid;place-items:center;pointer-events:none;background:radial-gradient(circle,#f5c45166,#0000 70%);animation:ytIn .35s cubic-bezier(.2,1.6,.4,1)}
+.your-turn b{padding:18px 26px;border-radius:22px;background:linear-gradient(180deg,#fff1b8,#f0b840 60%,#c38420);color:#3d2400;font:900 clamp(30px,10vw,46px)/1.05 Cinzel,serif;text-align:center;box-shadow:0 0 60px #f5c451,0 14px 40px #000a}
+.your-turn.out{opacity:0;transition:opacity .4s}
+@keyframes ytIn{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}

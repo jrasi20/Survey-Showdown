@@ -1,12 +1,12 @@
 // Christmas Bible Survey Showdown: TV / HOST SCREEN
 // The TV is a 1600x900 broadcast stage scaled to fit. Phones join by QR:
 // players get team buzzers, the host gets a private answer remote.
-import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, EMOJI_PUZZLES, FACT_FICTION, WHO_AM_I, VERSES, ORDER_SETS, ODD_ONE_OUT, ZOOM_PICS, shuffle } from "./data.js?v=26";
-import { audio } from "./audio.js?v=26";
-import { startSnow, confetti, confettiRain, countUp } from "./fx.js?v=26";
-import { Room, joinUrl } from "./net.js?v=26";
-import { matchAnswer, answerScore, coverage } from "./match.js?v=26";
-import { dragSort } from "./dragsort.js?v=26";
+import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, EMOJI_PUZZLES, FACT_FICTION, WHO_AM_I, VERSES, ORDER_SETS, ODD_ONE_OUT, ZOOM_PICS, shuffle } from "./data.js?v=27";
+import { audio } from "./audio.js?v=27";
+import { startSnow, confetti, confettiRain, countUp } from "./fx.js?v=27";
+import { Room, joinUrl } from "./net.js?v=27";
+import { matchAnswer, answerScore, coverage } from "./match.js?v=27";
+import { dragSort } from "./dragsort.js?v=27";
 
 /* ================= state ================= */
 const store = {
@@ -91,6 +91,7 @@ function go(name, arg, { push = true } = {}) {
   if (screen === "emoji" && name !== "emoji") clearInterval(E?._iv);
   if (screen === "quiz" && name !== "quiz") clearInterval(Q?._iv);
   if (screen === "order" && name !== "order") clearInterval(O?._iv);
+  if (screen === "lobby" && name !== "lobby") { clearTimeout(lobbyVo1); clearTimeout(lobbyVo2); audio.hush(); }
   freshScene = true;
   screen = name;
   document.body.dataset.screen = name;
@@ -524,6 +525,7 @@ const cornerTools = () => `<div class="corner-tools">
   <button class="tool ${S.settings.music ? "" : "off"}" data-act="toggleMusic" title="Music">${icon("sound")}<span>Music</span></button>
   <button class="tool ${S.settings.sfx ? "" : "off"}" data-act="toggleSfx" title="Sound effects">${icon(S.settings.sfx ? "sound" : "mute")}<span>Effects</span></button>
   <button class="tool" data-act="settings" title="Settings">${icon("gear")}<span>Settings</span></button>
+  ${screen === "lobby" ? `<button class="tool" data-act="hearRules" title="Hear the rules">${icon("info")}<span>Rules</span></button>` : ""}
   ${screen === "home" ? `<button class="tool" data-act="how" title="How to play">${icon("info")}<span>How to play</span></button>` : ""}
 </div>`;
 actions.how = () => { audio.play("page"); go("how"); };
@@ -551,13 +553,19 @@ actions.testSound = () => { audio.unlock(); audio.play("reveal"); setTimeout(() 
 /* ================= LOBBY (QR join) ================= */
 let nextGame = "survey", lobbyVo1 = null, lobbyVo2 = null, fastIntroAt = 0;
 const seenChips = new Set();   // so only newly joined players pop in
+const rulesVo = () => nextGame === "fast" ? "vo-fast-money" : `vo-rules-${nextGame}`;
+actions.hearRules = () => { audio.hush(); audio.voice(rulesVo()); };
 actions.lobby = v => { nextGame = v || "survey"; audio.play("whoosh"); go("lobby"); };
 screens.lobby = {
   enter() {
     ensureRoom(); audio.music("lobby");
     clearTimeout(lobbyVo1); clearTimeout(lobbyVo2);
-    if (nextGame === "fast") { lobbyVo1 = setTimeout(() => { if (audio.voice("vo-fast-money")) fastIntroAt = Date.now(); }, 400); lobbyVo2 = setTimeout(() => screen === "lobby" && audio.voice("vo-lobby"), 5400); }
-    else lobbyVo2 = setTimeout(() => screen === "lobby" && audio.voice("vo-lobby"), 900);
+    // the game's rules first, then "grab a phone buzzer"; both stop the moment the show starts
+    lobbyVo1 = setTimeout(() => {
+      if (screen !== "lobby") return;
+      if (audio.voice(rulesVo(), { maxWait: 3 }) && nextGame === "fast") fastIntroAt = Date.now();
+      audio.voice("vo-lobby", { maxWait: 40 });
+    }, 500);
   },
   render() {
     const ready = linkStatus === "ready" && room?.code;
@@ -565,7 +573,7 @@ screens.lobby = {
     const hostUrl = ready ? joinUrl(room.code, room.key) : "";
     const title = gameName(nextGame), pm = phoneMode(), waiting = teamsWaiting();
     stage.innerHTML = `
-    <div class="scene lobby">
+    <div class="scene lobby ${pm && Math.max(teamSeats(0).length, teamSeats(1).length) > 4 ? "crowd" : ""}">
       ${rays()}
       <header class="lobby-head"><span class="kicker">Tonight's game</span><h1>${title}</h1>
         <div class="mode-seg"><button class="${pm ? "on" : ""}" data-act="setPlay" data-v="phones">${icon("phone")} Phone buzzers</button><button class="${pm ? "" : "on"}" data-act="setPlay" data-v="screen">${icon("star")} One screen, no phones</button></div></header>
@@ -573,7 +581,7 @@ screens.lobby = {
         ${[0, 1].map(t => { const here = teamRoster(t).length, away = teamSeats(t).length - here; return `<section class="team-pod t${t}">
           <span class="pod-label">Team ${t + 1}${pm ? ` · ${here} ready${away ? ` · ${away} reconnecting` : ""}` : ""}</span>
           <input class="team-name" data-team="${t}" value="${esc(S.teams[t].name)}" maxlength="18" spellcheck="false" aria-label="Team ${t + 1} name">
-          ${pm ? `<div class="pod-players">${teamSeats(t).map(p => { const isNew = !seenChips.has(p.pid + t); seenChips.add(p.pid + t); return `<span class="chip ${isNew ? "pop-in" : ""} ${p.away ? "away" : ""}" title="${p.away ? "Phone asleep. Will reconnect" : "Ready"}">${p.away ? "" : "✓ "}${esc(p.name)}${p.away ? " · reconnecting" : ""}${micOk[p.pid] === true ? ` <i class="mic-ok" title="Mic works">🎤</i>` : micOk[p.pid] === false ? ` <i class="mic-no" title="Mic off: typing works">⌨</i>` : ""}</span>`; }).join("") || `<span class="pod-empty">Players join by scanning the code</span>`}</div>
+          ${pm ? `<div class="pod-players ${teamSeats(t).length > 10 ? "lots" : teamSeats(t).length > 6 ? "many" : ""}">${[...teamRoster(t), ...teamSeats(t).filter(p => p.away)].map(p => { const isNew = !seenChips.has(p.pid + t); seenChips.add(p.pid + t); return `<span class="chip ${isNew ? "pop-in" : ""} ${p.away ? "away" : ""}" title="${p.away ? "Phone asleep. Will reconnect" : "Ready"}">${p.away ? "" : "✓ "}${esc(p.name)}${p.away ? (teamSeats(t).length > 6 ? " ⟳" : " · reconnecting") : ""}${micOk[p.pid] === true ? ` <i class="mic-ok" title="Mic works">🎤</i>` : micOk[p.pid] === false ? ` <i class="mic-no" title="Mic off: typing works">⌨</i>` : ""}</span>`; }).join("") || `<span class="pod-empty">Players join by scanning the code</span>`}</div>
           <small class="pod-size ${here > 5 ? "warn" : ""}">${here > 5 ? "Big team! Turns take a little longer" : "Best with 1 to 5 players"}</small>`
           : `<p class="pod-empty">Players sit together and shout answers. The host taps the buttons on this screen.</p>`}
         </section>`; }).join("")}
@@ -1007,6 +1015,7 @@ function choose(v) {
   closeCard();
   const t = G.fo.winner, play = v === "play";
   G.control = play ? t : 1 - t;
+  audio.voice(play ? "vo-chose-play" : "vo-chose-pass");          // "You have chosen to play / pass" (queued: the team voice follows)
   setTimeout(() => turnVoice(G.control), 1400);
   // Play: the face-off player's next teammate goes first (A1 face-off -> A2, A3 ... A1). Pass: the other team from its first player
   G.order = teamRoster(G.control).map(p => p.pid);
@@ -2275,7 +2284,7 @@ screens.results = {
     audio.music("win", { then: "menu" }); audio.play("victory");
     if (r.winner !== null && r.winner !== undefined || r.won) { setTimeout(() => audio.play("cheer", { vol: 0.6 }), 200); setTimeout(() => audio.play("applause", { vol: 0.6 }), 1200); strobe("party", 6000); }
     const champ = r.winner !== null && r.winner !== undefined;
-    if (GN && r.kind !== "night") { if (champ && !audio.voice("vo-game-won")) audio.play("levelup", { vol: 0.6 }); }
+    if (GN && r.kind !== "night") { if (champ) { if (!audio.voice("vo-game-won")) audio.play("levelup", { vol: 0.6 }); if (GN.i < NIGHT.length - 1) { audio.voice("vo-great-job", { maxWait: 8 }); setTimeout(() => screen === "results" && audio.play("cheer", { vol: 0.7 }), 2600); } } }      // games 1-5: "Great job!" + the crowd (game 6 leads to the champion reveal, which says "Congratulations")
     else if (r.kind === "night" && champ) { if (!audio.voice("vo-night-champions")) { setTimeout(() => audio.voice("vo-winner"), 700); setTimeout(() => audio.voice("vo-congrats"), 3500); } }
     else if (r.kind === "survey" && champ) { setTimeout(() => audio.voice("vo-winner"), 700); setTimeout(() => audio.voice("vo-congrats"), 3500); }
     else if (champ || r.won) setTimeout(() => audio.voice("vo-congrats"), 700);
@@ -2485,7 +2494,9 @@ function playerView(pid) {
   if (screen === "carol") mode = "carol";
   if (P && P.pid === pid) { status = "You were disconnected: you're back! The game continues"; }
   else if (P && me) status = `Paused: waiting for ${P.name} to reconnect`;
-  return { ...base, status, buzz, buzzLabel, buzzMsg, tone, answer: answerNow, mode, choices, pp, order, pending: !!G?.pending && screen === "survey", q };
+  // "it's you now": the phone plays its your-turn alert when this flips on
+  const turn = !P && (answerNow || pp || buzzMsg === "ready" || (screen === "survey" && G?.stage === "steal" && G.stealPid === pid && !G.stealOpen) || (screen === "arcade" && choices?.some(c => c.state === "")));
+  return { ...base, status, buzz, buzzLabel, buzzMsg, tone, turn, answer: answerNow, mode, choices, pp, order, pending: !!G?.pending && screen === "survey", q };
 }
 function hostView() {
   const v = { screen, teams: [tName(0), tName(1)] };

@@ -401,3 +401,9 @@ body.portrait .fm-chips{justify-content:center}
 body.portrait .fm-chips button{min-height:var(--tap);min-width:var(--tap)}
 body.portrait .arc-nom{max-width:100%;justify-content:center}
 body.portrait .arc-nom .dbtn{min-height:var(--tap)}
+body.portrait .lobby .pod-players.many .chip{font-size:18px;padding:4px 10px}
+body.portrait .lobby .pod-players.lots .chip{font-size:15px;padding:3px 8px}
+/* v27: crowded lobby on a phone/tablet, give the names the room instead of the QR */
+body.portrait .lobby.crowd .join-card .qr{width:min(300px,calc(var(--gh) * .17));height:min(300px,calc(var(--gh) * .17))}
+body.portrait .lobby.crowd .pod-size{display:none}
+body.portrait .lobby.crowd .team-pod .team-name{font-size:30px;padding:6px 8px}

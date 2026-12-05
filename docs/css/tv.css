@@ -1000,3 +1000,10 @@ body[data-link="reconnecting"]::after,body[data-link="connecting"]:not([data-scr
 .fm-chips button,.arc-nom .dbtn{min-height:var(--tap,44px);min-width:var(--tap,44px)}
 .fm-chips button.ghost{font-size:22px}
 .fm-chips button.ghost.on{color:#3d2400;background:linear-gradient(180deg,#fff1b8,#f0b840 60%,#c38420)}
+/* v27: a big team (or old seats still reconnecting) never spills out of the team card */
+.lobby .team-pod{overflow:hidden}
+.lobby .pod-players{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin}
+.lobby .pod-players.many{gap:7px}.lobby .pod-players.many .chip{font-size:18px;padding:5px 13px}
+.lobby .pod-players.lots{gap:5px}.lobby .pod-players.lots .chip{font-size:15px;padding:3px 10px}
+.lobby .pod-players.many~.pod-size,.lobby .pod-players.lots~.pod-size{font-size:15px}
+.lobby .pod-players.lots{gap:4px}.lobby .pod-players.lots .chip{font-size:14px;padding:2px 9px}

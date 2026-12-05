@@ -1,6 +1,6 @@
 // Phone controller: a player's team buzzer, or the host's secret answer remote.
-import { Client } from "./net.js?v=26";
-import { dragSort } from "./dragsort.js?v=26";
+import { Client } from "./net.js?v=27";
+import { dragSort } from "./dragsort.js?v=27";
 
 const $ = s => document.querySelector(s);
 const app = $("#app");
@@ -45,7 +45,16 @@ function react(prev, s) {
   if (prev?.buzz !== "ready" && s.buzz === "ready") { vib([60, 40, 60]); beep(500, 900, 0.18, "triangle", 0.12); }
   if (prev?.buzz !== "won" && s.buzz === "won") { vib(300); beep(660, 1320, 0.35, "triangle", 0.18); }
   if (prev?.buzz !== "lost" && s.buzz === "lost") { vib(80); beep(220, 140, 0.3, "sawtooth", 0.1); }
-  if (prev?.tone !== "hot" && s.tone === "hot") vib(120);
+  if (prev?.tone !== "hot" && s.tone === "hot" && !s.turn) vib(120);
+  if (!prev?.turn && s.turn) yourTurn(s);
+}
+/* it's this player's turn: a rising chime, a strong buzz and a big flash, so nobody misses it */
+function yourTurn(s) {
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, f * 1.01, 0.22, "triangle", 0.2), i * 110));
+  vib([120, 60, 120, 60, 260]);
+  const msg = s.pp ? "PLAY OR PASS?" : s.buzzMsg === "ready" ? "GET READY!" : s.screen === "survey" && !s.answer ? "STEAL: YOU ANSWER!" : s.screen === "arcade" ? "YOU'RE ANSWERING!" : "YOUR TURN!";
+  const el = document.createElement("div"); el.className = "your-turn"; el.innerHTML = `<b>${esc(msg)}</b>`;
+  document.body.appendChild(el); setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 400); }, 1500);
 }
 
 /* ---------- screens ---------- */
