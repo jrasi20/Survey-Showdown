@@ -24,6 +24,9 @@ body.portrait .back-btn .ico{width:48%;height:48%}
 body.portrait .scene.home{justify-content:center;gap:24px}
 body.portrait .home .brand-corner{position:absolute;top:calc(14px + env(safe-area-inset-top) / var(--s));left:20px;bottom:auto;width:auto;height:calc(var(--tap) + 12px)}
 body.portrait .home .home-logo{width:min(94%,760px);margin:0 auto}
+/* squat upright screens (a folded iPhone Duo, split-screen tablets): the title shrinks to the room left
+   over, so the game buttons never slide under the home bar or behind the corner buttons */
+body.portrait .home > .home-logo{flex:0 1 auto;min-height:0;object-fit:contain}
 body.portrait .home .home-btns{width:100%;gap:18px}
 body.portrait .home .mega-row{flex-direction:column;width:100%;gap:18px}
 body.portrait .home .mega-row .mega{width:100%;height:max(136px,var(--tap))}

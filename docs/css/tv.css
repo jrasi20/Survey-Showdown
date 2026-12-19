@@ -931,9 +931,11 @@ body.gating #viewport{display:block!important;z-index:20}
 .btn.xl{box-shadow:0 7px 0 #00000077,0 14px 30px #000a,inset 0 2px 0 #ffffff66}
 .btn.xl:active{transform:translateY(5px)}
 /* corner buttons + logo stay in the real screen corners on any screen shape */
-.corner-tools{top:calc(22px - var(--ey,0px));right:calc(26px - var(--ex,0px))}
-.back-btn{top:calc(22px - var(--ey,0px));left:calc(24px - var(--ex,0px))}
-.home .brand-corner{top:calc(20px - var(--ey,0px));left:calc(26px - var(--ex,0px))}
+/* ...and clear of the phone's status bar, camera cutout and rounded corners (iOS 26 Safari and
+   home-screen mode draw the page under them; an unfolded iPhone Duo keeps its status bar when sideways) */
+.corner-tools{top:calc(22px - var(--ey,0px) + env(safe-area-inset-top,0px) / var(--s));right:calc(26px - var(--ex,0px) + env(safe-area-inset-right,0px) / var(--s))}
+.back-btn{top:calc(22px - var(--ey,0px) + env(safe-area-inset-top,0px) / var(--s));left:calc(24px - var(--ex,0px) + env(safe-area-inset-left,0px) / var(--s))}
+.home .brand-corner{top:calc(20px - var(--ey,0px) + env(safe-area-inset-top,0px) / var(--s));left:calc(26px - var(--ex,0px) + env(safe-area-inset-left,0px) / var(--s))}
 .res-title u{display:inline-block;text-decoration:none;white-space:nowrap}
 /* gold labels with text on them: smooth gold (the metal texture's dark band looked like a line struck through the words) */
 .mode-seg button.on,.lt-tag,.fm-cell.top::after,.emoji-cat{background:linear-gradient(180deg,#fff3c4,#f7d470 45%,#dda63a)}

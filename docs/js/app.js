@@ -1,12 +1,12 @@
 // Christmas Bible Survey Showdown: TV / HOST SCREEN
 // The TV is a 1600x900 broadcast stage scaled to fit. Phones join by QR:
 // players get team buzzers, the host gets a private answer remote.
-import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, EMOJI_PUZZLES, FACT_FICTION, WHO_AM_I, VERSES, ORDER_SETS, ODD_ONE_OUT, ZOOM_PICS, shuffle } from "./data.js?v=27";
-import { audio } from "./audio.js?v=27";
-import { startSnow, confetti, confettiRain, countUp } from "./fx.js?v=27";
-import { Room, joinUrl } from "./net.js?v=27";
-import { matchAnswer, answerScore, coverage } from "./match.js?v=27";
-import { dragSort } from "./dragsort.js?v=27";
+import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, EMOJI_PUZZLES, FACT_FICTION, WHO_AM_I, VERSES, ORDER_SETS, ODD_ONE_OUT, ZOOM_PICS, shuffle } from "./data.js?v=28";
+import { audio } from "./audio.js?v=28";
+import { startSnow, confetti, confettiRain, countUp } from "./fx.js?v=28";
+import { Room, joinUrl } from "./net.js?v=28";
+import { matchAnswer, answerScore, coverage } from "./match.js?v=28";
+import { dragSort } from "./dragsort.js?v=28";
 
 /* ================= state ================= */
 const store = {
@@ -50,7 +50,11 @@ function fit() {
   document.body.classList.toggle("short", portrait && gh < 1480);
   document.body.classList.toggle("small-wide", !portrait && s < 0.62);
 }
-addEventListener("resize", fit); fit();
+/* folding/unfolding a phone (iPhone Duo, Galaxy Fold) or rotating it: iOS can report the old size for a
+   moment, so fit again once the new size has settled */
+let refit = 0;
+const settle = () => { fit(); clearTimeout(refit); refit = setTimeout(fit, 400); };
+addEventListener("resize", settle); addEventListener("orientationchange", settle); window.screen.orientation?.addEventListener?.("change", settle); fit();
 addEventListener("focusout", () => setTimeout(fit, 250));
 
 /* ================= icons ================= */

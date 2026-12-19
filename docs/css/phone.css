@@ -27,6 +27,7 @@ input:focus{border-color:var(--gold)}
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 .link-line{font-size:13px;font-weight:700;color:#8fa0c0;text-align:center}
 .link-line.connected{color:#6dffae}
+.link-help{display:block;max-width:340px;margin:8px auto 0;font-size:13px;line-height:1.4;font-weight:600;color:#ffd9a0;text-align:center}
 .link-line.lost,.link-line.noroom,.link-line.unavailable{color:#ff9aa3}
 
 /* player */

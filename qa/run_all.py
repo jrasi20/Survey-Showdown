@@ -64,7 +64,7 @@ def run(script, *args):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--quick", action="store_true"); a = ap.parse_args()
     if not os.environ.get("SHOWDOWN_CODE"): sys.exit("Set SHOWDOWN_CODE to the game's access code first.")
-    results = {"data + matcher": data_and_matcher(), "rules + safety": run("feature_checks.py")}
+    results = {"data + matcher": data_and_matcher(), "rules + safety": run("feature_checks.py"), "phone relay": run("turn_probe.py")}
     if a.quick:
         results["multiplayer"] = run("multiplayer_test.py", "--sizes", "1")
         results["control spec"] = run("control_spec_test.py")
@@ -76,6 +76,8 @@ def main():
         results["dropouts"] = run("dropout_test.py")
         results["host screens"] = run("host_touch_test.py")
         results["layout"] = run("layout_sweep.py")
+        results["home on 26 screens"] = run("home_sizes_test.py")
+        results["fold / unfold"] = run("fold_test.py")
     print("\n=== Summary ===")
     for k, v in results.items(): print(f"  {'PASS' if v else 'FAIL'}  {k}")
     sys.exit(0 if all(results.values()) else 1)

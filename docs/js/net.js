@@ -4,10 +4,18 @@
 
 const PREFIX = "bekshow-v1-";
 const LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
+/* Phones usually can't reach the host directly (home routers, church/school Wi-Fi, mobile data),
+   so a TURN relay is REQUIRED, not optional. Jane's Metered workspace "bibleexplorer", credential
+   "Bible party games" (Free Trial plan: stops at its monthly cap, never charges). This login is
+   public by nature (browser game); if it is abused or expires, make a new one in the Metered
+   dashboard and swap it here. qa/turn_probe.py checks it still relays. */
+const TURN_USER = "442742c0beaebed567e3c9ed", TURN_PASS = "fhZgy1jqis6mgs49";
 const ICE = {
   iceServers: [
-    { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
-    { urls: ["turn:openrelay.metered.ca:80", "turn:openrelay.metered.ca:443", "turn:openrelay.metered.ca:443?transport=tcp"], username: "openrelayproject", credential: "openrelayproject" }
+    { urls: ["stun:stun.relay.metered.ca:80", "stun:stun.l.google.com:19302"] },
+    { urls: ["turn:global.relay.metered.ca:80", "turn:global.relay.metered.ca:80?transport=tcp",
+             "turn:global.relay.metered.ca:443", "turns:global.relay.metered.ca:443?transport=tcp"],
+      username: TURN_USER, credential: TURN_PASS }
   ]
 };
 const PEER_OPTS = { config: ICE, debug: 0 };

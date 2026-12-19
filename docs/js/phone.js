@@ -1,6 +1,6 @@
 // Phone controller: a player's team buzzer, or the host's secret answer remote.
-import { Client } from "./net.js?v=27";
-import { dragSort } from "./dragsort.js?v=27";
+import { Client } from "./net.js?v=28";
+import { dragSort } from "./dragsort.js?v=28";
 
 const $ = s => document.querySelector(s);
 const app = $("#app");
@@ -29,10 +29,18 @@ function beep(f1, f2, dur = 0.25, type = "square", vol = 0.15) {
 const vib = p => { try { navigator.vibrate?.(p); } catch {} };
 
 /* ---------- connect ---------- */
+/* a phone that can't link up within 15s gets told what to try, instead of "Connecting…" forever */
+let slowSince = 0, slowTimer = 0;
+function trackSlow() {
+  if (link === "connecting" || link === "lost") { if (!slowSince) { slowSince = Date.now(); clearTimeout(slowTimer); slowTimer = setTimeout(render, 15500); } }
+  else { slowSince = 0; clearTimeout(slowTimer); }
+}
+const slowHelp = () => slowSince && Date.now() - slowSince > 15000 && (link === "connecting" || link === "lost")
+  ? `<small class="link-help">Still connecting? Make sure the game is still open on the TV, then switch this phone between Wi-Fi and mobile data and refresh. If it still won't connect, the host can choose <b>One screen, no phones</b>.</small>` : "";
 function connect() {
   client = new Client({
     code, role, key: hostKey,
-    onStatus: s => { link = s; render(); },
+    onStatus: s => { link = s; trackSlow(); render(); },
     onState: s => { const prev = state; state = s; (window.__P.log ||= []).push(s); if (window.__P.log.length > 400) window.__P.log.shift(); react(prev, s); if (!s.answer || prev?.q !== s.q) sent = false; render(); },
     onMessage: m => { if (m.t === "result") showResult(m); if (m.t === "denied") { denied = m.why; render(); } }
   });
@@ -335,7 +343,7 @@ function renderHost() {
     client.send({ t: "act", a: b.dataset.a, v: b.dataset.v }); b.classList.add("sent");
   });
 }
-const linkLine = () => `<p class="link-line ${link}">${{ connected: "● Connected", connecting: "Connecting…", lost: "Reconnecting…", noroom: state ? "Waiting for the TV to come back…" : "Room not found. Check the code on the TV", unavailable: "Can't connect. Ask the host to tap for you" }[link] || ""}</p>`;
+const linkLine = () => `<p class="link-line ${link}">${{ connected: "● Connected", connecting: "Connecting…", lost: "Reconnecting…", noroom: state ? "Waiting for the TV to come back…" : "Room not found. Check the code on the TV", unavailable: "Can't connect. Ask the host to tap for you" }[link] || ""}</p>${slowHelp()}`;
 
 /* ---------- boot ---------- */
 document.addEventListener("pointerdown", unlock, { once: true });
