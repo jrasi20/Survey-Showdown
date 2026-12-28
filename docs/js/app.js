@@ -1,12 +1,12 @@
 // Christmas Bible Survey Showdown: TV / HOST SCREEN
 // The TV is a 1600x900 broadcast stage scaled to fit. Phones join by QR:
 // players get team buzzers, the host gets a private answer remote.
-import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, EMOJI_PUZZLES, FACT_FICTION, WHO_AM_I, VERSES, ORDER_SETS, ODD_ONE_OUT, ZOOM_PICS, shuffle } from "./data.js?v=28";
-import { audio } from "./audio.js?v=28";
-import { startSnow, confetti, confettiRain, countUp } from "./fx.js?v=28";
-import { Room, joinUrl } from "./net.js?v=28";
-import { matchAnswer, answerScore, coverage } from "./match.js?v=28";
-import { dragSort } from "./dragsort.js?v=28";
+import { SURVEY_BANK, FAST_MONEY_BANK, CHALLENGE_BANK, CAROLS, EMOJI_PUZZLES, FACT_FICTION, WHO_AM_I, VERSES, ORDER_SETS, ODD_ONE_OUT, ZOOM_PICS, shuffle } from "./data.js?v=29";
+import { audio } from "./audio.js?v=29";
+import { startSnow, confetti, confettiRain, countUp } from "./fx.js?v=29";
+import { Room, joinUrl } from "./net.js?v=29";
+import { matchAnswer, answerScore, coverage } from "./match.js?v=29";
+import { dragSort } from "./dragsort.js?v=29";
 
 /* ================= state ================= */
 const store = {

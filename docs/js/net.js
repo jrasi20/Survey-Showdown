@@ -5,19 +5,34 @@
 const PREFIX = "bekshow-v1-";
 const LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
 /* Phones usually can't reach the host directly (home routers, church/school Wi-Fi, mobile data),
-   so a TURN relay is REQUIRED, not optional. Jane's Metered workspace "bibleexplorer", credential
-   "Bible party games" (Free Trial plan: stops at its monthly cap, never charges). This login is
-   public by nature (browser game); if it is abused or expires, make a new one in the Metered
-   dashboard and swap it here. qa/turn_probe.py checks it still relays. */
+   so a TURN relay is REQUIRED, not optional. TWO relays, tried together; the browser keeps whichever works:
+   1. Cloudflare (PRIORITY, 1,000 GB/month free): a fresh 24-hour login is fetched from Jane's Worker
+      "bible-party-relay" (code: Loaves-and-Laughs/relay-worker/worker.js), so no Cloudflare key is in this file.
+   2. Metered (BACKUP): Jane's workspace "bibleexplorer", credential "Bible party games" (500 MB trial;
+      overage comes out of the $30 top-up balance, auto-reload off). Also used alone if the Worker can't be reached.
+   qa/turn_probe.py checks each relay on its own. */
 const TURN_USER = "442742c0beaebed567e3c9ed", TURN_PASS = "fhZgy1jqis6mgs49";
-const ICE = {
-  iceServers: [
+const CF_ICE_URL = "https://bible-party-relay.bibleexplorerkids.workers.dev/";
+const METERED = [
     { urls: ["stun:stun.relay.metered.ca:80", "stun:stun.l.google.com:19302"] },
     { urls: ["turn:global.relay.metered.ca:80", "turn:global.relay.metered.ca:80?transport=tcp",
              "turn:global.relay.metered.ca:443", "turns:global.relay.metered.ca:443?transport=tcp"],
       username: TURN_USER, credential: TURN_PASS }
-  ]
+];
+// PeerJS keeps a reference to this object, so swapping iceServers below reaches peers made before it lands
+const ICE = { iceServers: METERED };
+const loadIce = async () => {
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch(CF_ICE_URL, { signal: ctl.signal, cache: "no-store" }); clearTimeout(t);
+    const cf = r.ok && (await r.json()).iceServers;
+    if (cf?.length) { ICE.iceServers = [...cf, ...METERED]; window.__RELAY = "cloudflare+metered"; return true; }
+  } catch {}
+  window.__RELAY = "metered"; return false;
 };
+export const iceReady = loadIce();
+setInterval(loadIce, 12 * 3600e3);   // a TV left open all day keeps a valid Cloudflare login (each lasts 24 h)
+const iceOrWait = () => Promise.race([iceReady, new Promise(r => setTimeout(r, 4000))]);
 const PEER_OPTS = { config: ICE, debug: 0 };
 
 const rnd = n => { const a = new Uint32Array(n); crypto.getRandomValues(a); return [...a]; };
@@ -227,7 +242,8 @@ export class Client {
       });
       conn.on("close", () => { if (conn !== this.conn) return; this.onStatus?.("lost"); this.scheduleRetry(); });
     };
-    if (peer.open) go(); else peer.once("open", go);
+    const goReady = () => iceOrWait().then(go);
+    if (peer.open) goReady(); else peer.once("open", goReady);
   }
   scheduleRetry() {
     clearTimeout(this._rt);
